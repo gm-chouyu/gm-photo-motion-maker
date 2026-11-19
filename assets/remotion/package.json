@@ -1,0 +1,24 @@
+{
+  "name": "grid-template",
+  "version": "1.0.0",
+  "description": "Vertical Remotion photo grid and fullscreen slideshow",
+  "scripts": {
+    "studio": "remotion studio src/index.tsx",
+    "render": "remotion render src/index.tsx GridToFullscreen --codec=h264",
+    "input": "node scripts/import-photos.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "type": "module",
+  "dependencies": {
+    "@remotion/cli": "4.0.544",
+    "@types/react": "19.2.2",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "remotion": "4.0.544",
+    "typescript": "5.9.3"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=22.18.0"
+  }
+}
