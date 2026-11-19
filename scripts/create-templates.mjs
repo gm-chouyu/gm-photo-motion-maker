@@ -1,15 +1,28 @@
-import {copyFile, cp, lstat, mkdir, readFile, rm, stat, writeFile} from 'node:fs/promises';
+import {copyFile, lstat, mkdir, readFile, rm, stat, writeFile} from 'node:fs/promises';
 import {dirname, extname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {collectPhotoFolder, preparePhotos, writePhotoProps} from '../assets/remotion/scripts/photo-input.mjs';
 import {isSupportedPhotoCount, MAX_INPUT_IMAGES, MIN_INPUT_IMAGES} from '../assets/remotion/src/select-images.ts';
 
 const fps = 30;
 const seed = fileURLToPath(new URL('../assets/remotion/', import.meta.url));
+const readmeTemplate = new URL('../assets/project-readme.md', import.meta.url);
 const supportedAudio = new Set(['.mp3', '.m4a', '.wav', '.aac', '.ogg', '.flac']);
+const sharedFiles = [
+  '.gitignore', 'package.json', 'package-lock.json', 'remotion.config.ts', 'tsconfig.json',
+  'scripts/import-photos.mjs', 'scripts/photo-input.mjs',
+  'src/index.tsx', 'src/spec.ts', 'src/select-images.ts', 'src/PhotoMotion.tsx', 'src/FullscreenPhoto.tsx',
+];
 const families = new Map([
-  ['grid-to-fullscreen', {component: 'PhotoGrid', extraFrames: 2}],
-  ['photo-sequence', {component: 'PhotoSequence', extraFrames: 0}],
+  ['grid-to-fullscreen', {
+    component: 'PhotoGrid',
+    extraFrames: 2,
+    files: ['src/PhotoGrid.tsx', 'src/animation.ts', 'src/layout.ts'],
+  }],
+  ['photo-sequence', {
+    component: 'PhotoSequence',
+    extraFrames: 0,
+    files: ['src/PhotoSequence.tsx'],
+  }],
 ]);
 
 async function readVariant(variant, manifestDirectory, outputDirectory, index) {
@@ -49,15 +62,8 @@ async function readVariant(variant, manifestDirectory, outputDirectory, index) {
     }
   }
 
-  let photos;
-  if (photoFolder !== undefined) {
-    if (images !== undefined || typeof photoFolder !== 'string' || !photoFolder.trim()) {
-      throw new Error(`${id}: supply a photoFolder path or an images array.`);
-    }
-    const folder = resolve(manifestDirectory, photoFolder);
-    photos = await preparePhotos(await collectPhotoFolder(folder), manifestDirectory);
-  } else if (images !== undefined) {
-    photos = await preparePhotos(images, manifestDirectory, {allowUrls: true});
+  if (photoFolder !== undefined || images !== undefined) {
+    throw new Error(`${id}: the handoff project takes photos at runtime. Use npm run input in a separate preview copy.`);
   }
 
   let audio;
@@ -73,13 +79,18 @@ async function readVariant(variant, manifestDirectory, outputDirectory, index) {
     audio = {source, filename: `soundtrack${extension}`};
   }
 
-  return {id, family, layout, bestPhotoCount, durationInFrames, projectDirectory, photos, audio};
+  return {id, family, layout, bestPhotoCount, durationInFrames, projectDirectory, audio};
 }
 
-async function createVariant({layout, bestPhotoCount, durationInFrames, projectDirectory, photos, audio}) {
+async function createVariant({id, family, layout, bestPhotoCount, durationInFrames, projectDirectory, audio}) {
   await mkdir(projectDirectory);
   try {
-    await cp(seed, projectDirectory, {recursive: true});
+    for (const directory of ['src', 'scripts']) {
+      await mkdir(join(projectDirectory, directory));
+    }
+    for (const file of [...sharedFiles, ...layout.files]) {
+      await copyFile(join(seed, file), join(projectDirectory, file));
+    }
     const soundtrack = audio ? `audio/${audio.filename}` : null;
     if (audio) {
       const audioDirectory = join(projectDirectory, 'public', 'audio');
@@ -96,9 +107,14 @@ async function createVariant({layout, bestPhotoCount, durationInFrames, projectD
       join(projectDirectory, 'src', 'composition.ts'),
       `export { ${layout.component} as Visuals } from './${layout.component}.tsx';\n`,
     );
-    if (photos) {
-      await writePhotoProps(projectDirectory, photos);
-    }
+    const readme = (await readFile(readmeTemplate, 'utf8'))
+      .replaceAll('{{id}}', id)
+      .replace('{{family}}', family)
+      .replace('{{bestPhotoCount}}', String(bestPhotoCount))
+      .replace('{{durationInFrames}}', String(durationInFrames))
+      .replace('{{durationSeconds}}', String(Number((durationInFrames / fps).toFixed(3))))
+      .replace('{{soundtrack}}', soundtrack ? `正式音轨位于 \`public/${soundtrack}\`，从第 0 帧播放并随成片结束裁切。` : '本款为静音模板。');
+    await writeFile(join(projectDirectory, 'README.md'), readme);
   } catch (error) {
     // Only remove the new project directory reserved by this invocation.
     await rm(projectDirectory, {recursive: true, force: true});

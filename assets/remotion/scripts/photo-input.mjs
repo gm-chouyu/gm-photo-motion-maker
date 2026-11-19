@@ -12,18 +12,14 @@ export async function collectPhotoFolder(folder) {
     .sort((a, b) => a.localeCompare(b, 'en', {numeric: true}));
 }
 
-export async function preparePhotos(sources, baseDirectory, {allowUrls = false} = {}) {
+export async function preparePhotos(sources, baseDirectory) {
   if (!Array.isArray(sources) || !isSupportedPhotoCount(sources.length)) {
     throw new Error(`Provide ${MIN_INPUT_IMAGES}–${MAX_INPUT_IMAGES} photos.`);
   }
 
   return Promise.all(sources.map(async (source) => {
     if (typeof source !== 'string' || !source.trim()) {
-      throw new Error('Every photo must be a non-empty path or URL.');
-    }
-    if (allowUrls && /^https?:\/\//i.test(source)) {
-      const url = new URL(source);
-      return {url: url.href};
+      throw new Error('Every photo must be a non-empty local file path.');
     }
 
     const path = resolve(baseDirectory, source);
@@ -36,21 +32,14 @@ export async function preparePhotos(sources, baseDirectory, {allowUrls = false} 
 }
 
 export async function writePhotoProps(projectDirectory, photos) {
-  let batchDirectory;
-  if (photos.some((photo) => photo.path)) {
-    const uploads = join(projectDirectory, 'public', 'uploads');
-    await mkdir(uploads, {recursive: true});
-    batchDirectory = await mkdtemp(join(uploads, 'batch-'));
-  }
+  const uploads = join(projectDirectory, 'public', 'uploads');
+  await mkdir(uploads, {recursive: true});
+  const batchDirectory = await mkdtemp(join(uploads, 'batch-'));
 
   const propsDirectory = join(projectDirectory, 'props');
   try {
     const images = [];
     for (const [index, photo] of photos.entries()) {
-      if (photo.url) {
-        images.push(photo.url);
-        continue;
-      }
       const name = `photo-${String(index + 1).padStart(2, '0')}${photo.extension}`;
       await copyFile(photo.path, join(batchDirectory, name));
       images.push(`uploads/${basename(batchDirectory)}/${name}`);
@@ -66,9 +55,7 @@ export async function writePhotoProps(projectDirectory, photos) {
       await rm(staging, {recursive: true, force: true});
     }
   } catch (error) {
-    if (batchDirectory) {
-      await rm(batchDirectory, {recursive: true, force: true});
-    }
+    await rm(batchDirectory, {recursive: true, force: true});
     throw error;
   }
 }
