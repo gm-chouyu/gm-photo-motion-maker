@@ -1,5 +1,6 @@
 import {copyFile, mkdir, mkdtemp, readdir, rename, rm, stat, writeFile} from 'node:fs/promises';
 import {basename, extname, join, resolve} from 'node:path';
+import {isSupportedPhotoCount, MAX_INPUT_IMAGES, MIN_INPUT_IMAGES} from '../src/select-images.ts';
 
 const extensions = new Set(['.jpg', '.jpeg', '.png', '.webp', '.avif', '.bmp', '.gif']);
 
@@ -12,8 +13,8 @@ export async function collectPhotoFolder(folder) {
 }
 
 export async function preparePhotos(sources, baseDirectory, {allowUrls = false} = {}) {
-  if (!Array.isArray(sources) || sources.length === 0) {
-    throw new Error('Provide at least one photo.');
+  if (!Array.isArray(sources) || !isSupportedPhotoCount(sources.length)) {
+    throw new Error(`Provide ${MIN_INPUT_IMAGES}–${MAX_INPUT_IMAGES} photos.`);
   }
 
   return Promise.all(sources.map(async (source) => {

@@ -1,64 +1,19 @@
-import {AbsoluteFill, Html5Audio, Img, staticFile, useCurrentFrame} from 'remotion';
+import {AbsoluteFill, Img, useCurrentFrame} from 'remotion';
 import {getEntranceMotion, getFullscreenIndex} from './animation.ts';
+import {FullscreenPhoto} from './FullscreenPhoto.tsx';
 import {getGridLayout} from './layout.ts';
-import {selectImages} from './select-images.ts';
-import {SOUNDTRACK, type PhotoGridProps} from './spec.ts';
+import type {PhotoMotionProps} from './spec.ts';
 
 const RADIUS = 26;
 
-function resolveImage(source: string) {
-  return /^(?:https?:\/\/|data:image\/|blob:)/i.test(source) ? source : staticFile(source);
-}
-
-export function PhotoGrid(props: PhotoGridProps) {
-  return (
-    <>
-      {SOUNDTRACK && <Html5Audio src={staticFile(SOUNDTRACK)} />}
-      <PhotoGridVisuals {...props} />
-    </>
-  );
-}
-
-function PhotoGridVisuals({images}: PhotoGridProps) {
+export function PhotoGrid({images}: PhotoMotionProps) {
   const frame = useCurrentFrame();
-  if (!Array.isArray(images) || images.length === 0 ||
-      images.some((source) => typeof source !== 'string' || !source.trim())) {
-    throw new Error('Provide at least one image URL or public/ path in images.');
-  }
-
-  const selected = selectImages(images).map(resolveImage);
-  const fullscreenIndex = getFullscreenIndex(frame, selected.length);
+  const fullscreenIndex = getFullscreenIndex(frame, images.length);
   if (fullscreenIndex !== null) {
-    const source = selected[fullscreenIndex];
-    return (
-      <AbsoluteFill key={fullscreenIndex} style={{backgroundColor: '#fff', overflow: 'hidden'}}>
-        <Img
-          src={source}
-          aria-hidden
-          style={{
-            position: 'absolute',
-            inset: 0,
-            width: '100%',
-            height: '100%',
-            objectFit: 'cover',
-            objectPosition: 'center',
-            transform: 'scale(1.14)',
-            filter: 'blur(42px)',
-            opacity: 0.65,
-          }}
-        />
-        <Img
-          src={source}
-          style={{
-            position: 'absolute', inset: 0, width: '100%', height: '100%',
-            objectFit: 'contain', objectPosition: 'center',
-          }}
-        />
-      </AbsoluteFill>
-    );
+    return <FullscreenPhoto key={fullscreenIndex} source={images[fullscreenIndex]} />;
   }
 
-  const layout = getGridLayout(selected.length);
+  const layout = getGridLayout(images.length);
   return (
     <AbsoluteFill style={{backgroundColor: '#fff', overflow: 'hidden'}}>
       <div style={{
@@ -68,9 +23,9 @@ function PhotoGridVisuals({images}: PhotoGridProps) {
         width: layout.width,
         height: layout.height,
       }}>
-        {selected.map((source, index) => {
+        {images.map((source, index) => {
           const cell = layout.cells[index];
-          const {opacity, y} = getEntranceMotion(frame, index, selected.length);
+          const {opacity, y} = getEntranceMotion(frame, index, images.length);
           return (
             <div key={index} style={{
               position: 'absolute',

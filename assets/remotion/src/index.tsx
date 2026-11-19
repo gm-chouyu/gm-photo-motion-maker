@@ -1,12 +1,12 @@
 import {Composition, registerRoot} from 'remotion';
-import {PhotoGrid} from './PhotoGrid.tsx';
+import {PhotoMotion} from './PhotoMotion.tsx';
 import {COMPOSITION_ID, DURATION_IN_FRAMES, FPS, HEIGHT, WIDTH} from './spec.ts';
 
 function Root() {
   return (
     <Composition
       id={COMPOSITION_ID}
-      component={PhotoGrid}
+      component={PhotoMotion}
       width={WIDTH}
       height={HEIGHT}
       fps={FPS}

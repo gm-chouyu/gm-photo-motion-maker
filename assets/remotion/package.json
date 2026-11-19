@@ -1,10 +1,10 @@
 {
   "name": "grid-template",
   "version": "1.0.0",
-  "description": "Vertical Remotion photo grid and fullscreen slideshow",
+  "description": "Vertical Remotion photo motion template",
   "scripts": {
     "studio": "remotion studio src/index.tsx",
-    "render": "remotion render src/index.tsx GridToFullscreen --codec=h264",
+    "render": "remotion render src/index.tsx PhotoMotion --codec=h264",
     "input": "node scripts/import-photos.mjs",
     "typecheck": "tsc --noEmit"
   },

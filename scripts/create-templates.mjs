@@ -2,31 +2,41 @@ import {copyFile, cp, lstat, mkdir, readFile, rm, stat, writeFile} from 'node:fs
 import {dirname, extname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {collectPhotoFolder, preparePhotos, writePhotoProps} from '../assets/remotion/scripts/photo-input.mjs';
+import {isSupportedPhotoCount, MAX_INPUT_IMAGES, MIN_INPUT_IMAGES} from '../assets/remotion/src/select-images.ts';
 
 const fps = 30;
 const seed = fileURLToPath(new URL('../assets/remotion/', import.meta.url));
 const supportedAudio = new Set(['.mp3', '.m4a', '.wav', '.aac', '.ogg', '.flac']);
+const families = new Map([
+  ['grid-to-fullscreen', {component: 'PhotoGrid', extraFrames: 2}],
+  ['photo-sequence', {component: 'PhotoSequence', extraFrames: 0}],
+]);
 
 async function readVariant(variant, manifestDirectory, outputDirectory, index) {
   if (!variant || typeof variant !== 'object' || Array.isArray(variant)) {
     throw new Error(`variants[${index}] must be an object.`);
   }
 
-  const {id, bestPhotoCount, durationSeconds, photoFolder, images, audioFile} = variant;
+  const {id, family, bestPhotoCount, durationSeconds, photoFolder, images, audioFile} = variant;
   if (typeof id !== 'string' || !/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(id) ||
       /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/.test(id)) {
     throw new Error(`variants[${index}].id must be a lowercase, hyphen-separated project name.`);
   }
 
-  if (!Number.isSafeInteger(bestPhotoCount) || bestPhotoCount < 1) {
-    throw new Error(`${id}: confirm bestPhotoCount as a positive integer.`);
+  const layout = families.get(family);
+  if (!layout) {
+    throw new Error(`${id}: choose a family (${[...families.keys()].join(', ')}).`);
+  }
+
+  if (!isSupportedPhotoCount(bestPhotoCount)) {
+    throw new Error(`${id}: confirm bestPhotoCount as an integer from ${MIN_INPUT_IMAGES} to ${MAX_INPUT_IMAGES}.`);
   }
   const durationInFrames = Math.round(durationSeconds * fps);
   if (typeof durationSeconds !== 'number' || !Number.isSafeInteger(durationInFrames) || durationInFrames < 3) {
     throw new Error(`${id}: confirm durationSeconds as a number of seconds (at least 3 frames at 30 FPS).`);
   }
-  if (durationInFrames - bestPhotoCount < 2) {
-    throw new Error(`${id}: allow at least ${bestPhotoCount + 2} frames for entrance, hold and one frame per photo.`);
+  if (durationInFrames < bestPhotoCount + layout.extraFrames) {
+    throw new Error(`${id}: ${family} needs at least ${bestPhotoCount + layout.extraFrames} frames.`);
   }
 
   const projectDirectory = join(outputDirectory, id);
@@ -63,10 +73,10 @@ async function readVariant(variant, manifestDirectory, outputDirectory, index) {
     audio = {source, filename: `soundtrack${extension}`};
   }
 
-  return {id, bestPhotoCount, durationInFrames, projectDirectory, photos, audio};
+  return {id, family, layout, bestPhotoCount, durationInFrames, projectDirectory, photos, audio};
 }
 
-async function createVariant({bestPhotoCount, durationInFrames, projectDirectory, photos, audio}) {
+async function createVariant({layout, bestPhotoCount, durationInFrames, projectDirectory, photos, audio}) {
   await mkdir(projectDirectory);
   try {
     await cp(seed, projectDirectory, {recursive: true});
@@ -82,6 +92,10 @@ async function createVariant({bestPhotoCount, durationInFrames, projectDirectory
       `export const soundtrack: string | null = ${JSON.stringify(soundtrack)};`,
       '',
     ].join('\n'));
+    await writeFile(
+      join(projectDirectory, 'src', 'composition.ts'),
+      `export { ${layout.component} as Visuals } from './${layout.component}.tsx';\n`,
+    );
     if (photos) {
       await writePhotoProps(projectDirectory, photos);
     }
@@ -119,7 +133,7 @@ try {
   await mkdir(outputDirectory, {recursive: true});
   for (const plan of plans) {
     await createVariant(plan);
-    console.log(`${plan.projectDirectory} | ${plan.bestPhotoCount} photos | ${plan.durationInFrames} frames (${plan.durationInFrames / fps} s)`);
+    console.log(`${plan.projectDirectory} | ${plan.family} | ${plan.bestPhotoCount} photos | ${plan.durationInFrames} frames (${plan.durationInFrames / fps} s)`);
   }
 } catch (error) {
   console.error(error.message);

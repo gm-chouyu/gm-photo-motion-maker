@@ -1,4 +1,13 @@
-import {DURATION_IN_FRAMES, FULLSCREEN_START, INTRO_END} from './spec.ts';
+import {BEST_PHOTO_COUNT, DURATION_IN_FRAMES} from './spec.ts';
+
+export const FULLSCREEN_START = Math.max(2, Math.min(
+  Math.round(DURATION_IN_FRAMES * 4 / 16),
+  DURATION_IN_FRAMES - BEST_PHOTO_COUNT,
+));
+export const INTRO_END = Math.max(1, Math.min(
+  Math.round(DURATION_IN_FRAMES * 3 / 16),
+  FULLSCREEN_START - 1,
+));
 
 const ENTRANCE_FRAMES = Math.max(1, Math.min(
   INTRO_END,
@@ -9,7 +18,7 @@ const ENTRANCE_DISTANCE = 18;
 export function getEntranceTiming(index: number, count: number) {
   const lastStart = INTRO_END - ENTRANCE_FRAMES;
   return {
-    start: count === 1 ? 0 : Math.round(index * lastStart / (count - 1)),
+    start: Math.round(index * lastStart / (count - 1)),
     duration: ENTRANCE_FRAMES,
   };
 }

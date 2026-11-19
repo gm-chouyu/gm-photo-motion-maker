@@ -7,7 +7,7 @@ const projectDirectory = process.cwd();
 
 try {
   if (paths.length === 0) {
-    throw new Error('Usage: npm run input -- <folder> or <image1> <image2> ...');
+    throw new Error('Usage: npm run input -- <folder> or <image1> ... <imageN>');
   }
   const first = resolve(projectDirectory, paths[0]);
   const sources = paths.length === 1 && (await stat(first)).isDirectory()
