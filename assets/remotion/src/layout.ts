@@ -3,8 +3,6 @@ import {MIN_INPUT_IMAGES} from './select-images.ts';
 
 const GAP = 28;
 const SIDE_MARGIN = 70;
-const MAX_GRID_HEIGHT = 1564;
-
 export function getGridLayout(count: number) {
   if (!Number.isInteger(count) || count < MIN_INPUT_IMAGES || count > BEST_PHOTO_COUNT) {
     throw new RangeError(`Grid layout expects ${MIN_INPUT_IMAGES}–${BEST_PHOTO_COUNT} photos.`);
@@ -16,13 +14,17 @@ export function getGridLayout(count: number) {
   } else if (count > 6) {
     columns = 3;
   }
+  if (WIDTH >= HEIGHT) {
+    columns = Math.min(count, Math.max(columns, Math.ceil(Math.sqrt(count * WIDTH / HEIGHT))));
+  }
 
   const rows = Math.ceil(count / columns);
+  const maxGridHeight = Math.min(1564, HEIGHT - SIDE_MARGIN * 2);
   const width = WIDTH - SIDE_MARGIN * 2;
-  const gap = Math.min(GAP, width / (2 * columns), MAX_GRID_HEIGHT / (2 * rows));
+  const gap = Math.min(GAP, width / (2 * columns), maxGridHeight / (2 * rows));
   const cellWidth = (width - (columns - 1) * gap) / columns;
-  const scaledCellHeight = (MAX_GRID_HEIGHT - (rows - 1) * gap) / rows;
-  const cellHeight = rows <= 3 ? 474 : Math.min(370, scaledCellHeight);
+  const scaledCellHeight = (maxGridHeight - (rows - 1) * gap) / rows;
+  const cellHeight = Math.min(rows <= 3 ? 474 : 370, scaledCellHeight);
   const height = rows * cellHeight + (rows - 1) * gap;
 
   const cells = Array.from({length: count}, (_, index) => {

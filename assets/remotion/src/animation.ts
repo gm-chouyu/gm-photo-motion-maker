@@ -1,13 +1,7 @@
 import {BEST_PHOTO_COUNT, DURATION_IN_FRAMES} from './spec.ts';
+import {getGridTiming} from './grid-timing.ts';
 
-export const FULLSCREEN_START = Math.max(2, Math.min(
-  Math.round(DURATION_IN_FRAMES * 4 / 16),
-  DURATION_IN_FRAMES - BEST_PHOTO_COUNT,
-));
-export const INTRO_END = Math.max(1, Math.min(
-  Math.round(DURATION_IN_FRAMES * 3 / 16),
-  FULLSCREEN_START - 1,
-));
+export const {fullscreenStart: FULLSCREEN_START, introEnd: INTRO_END} = getGridTiming(DURATION_IN_FRAMES, BEST_PHOTO_COUNT);
 
 const ENTRANCE_FRAMES = Math.max(1, Math.min(
   INTRO_END,

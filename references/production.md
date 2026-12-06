@@ -1,5 +1,19 @@
 # 制作与交付
 
+## 视频规格
+
+统一为 MP4、H.264、30 FPS。先选输出比例，工程生成时同步记录比例和像素。旧清单省略比例时沿用 9:16。
+
+| 输出比例 | 像素 | 当前模板管理表 |
+| --- | --- | --- |
+| 9:16 | 1080 × 1920 | 已使用 |
+| 16:9 | 1920 × 1080 | 已使用 |
+| 3:4 | 1080 × 1440 | 已使用 |
+| 4:3 | 1440 × 1080 | 已定义的输出规格 |
+| 1:1 | 1080 × 1080 | 表字段已提供选项 |
+
+输入照片可混用原始画幅和像素。单图全屏时用清晰、居中的完整原图，较宽照片填充上下，较窄照片填充左右。其他布局按模板设计裁切或排版。
+
 ## 批量生成
 
 使用项目约定的 Node.js 22.18 或更新版本。准备 UTF-8 JSON 清单，每个 `id` 对应一个独立工程。下例只示意字段，实际使用时填入已确认的值。
@@ -9,7 +23,11 @@
   "variants": [
     {
       "id": "travel-grid",
+      "templateId": "temp004",
       "family": "grid-to-fullscreen",
+      "ratio": "9:16",
+      "width": 1080,
+      "height": 1920,
       "bestPhotoCount": 12,
       "durationSeconds": 16,
       "audioFile": "./materials/travel/music.mp3"
@@ -17,6 +35,7 @@
     {
       "id": "family-sequence",
       "family": "photo-sequence",
+      "ratio": "3:4",
       "bestPhotoCount": 6,
       "durationSeconds": 10.5
     }
@@ -25,6 +44,7 @@
 ```
 
 - `family` 明确选择底稿。`grid-to-fullscreen` 为宫格入场、停留和全屏三段，`photo-sequence` 为逐张全屏轮播。每款填写已确认的 `bestPhotoCount` 和 `durationSeconds`，时长按 30 FPS 取整，交付时以实际帧数为准。
+- `templateId` 是接入编号，省略时使用工程名 `id`。`width`、`height` 可由 `ratio` 自动填充。手填时两者必须与标准一致。生成的 `video-config.json` 同时记录比例和像素。
 - `audioFile` 仅用于嵌入已确认的正式音轨，留空时生成静音模板。相对路径以清单目录为准，Windows 路径可写成 `C:/...`。成片音轨从第 0 帧播放，随成片结束裁切。
 - 清单只填写模板参数和正式音轨。用户照片由运行环境传入，试用照片通过预览用工作副本导入。
 - 输出目录下已有同名工程时，换一个输出位置或提供新 ID。生成器会在写入前检查全部清单条目。
@@ -41,7 +61,7 @@ npm.cmd run typecheck
 ## 复刻其他结构
 
 1. 将参考拆成可验证的阶段和关键帧。为最低 5 张、最佳张数以及每个版式或分组切换点明确照片位置和分帧。
-2. 新工程从 `photo-sequence` 底稿起步，在 `src/composition.ts` 导出新的 `Visuals` 组件。外层 `PhotoMotion.tsx` 将共享规则处理过的 `images` 传给该组件。组件按 `images.length` 计算布局、分组和节奏，单图全屏用 `FullscreenPhoto.tsx`。总时长来自 `src/spec.ts`。若新结构有额外阶段或转场，按已确认的时长重新分配帧数，并验证最佳张数时每张都可见。
+2. 新工程从 `photo-sequence` 底稿起步，在 `src/composition.ts` 导出新的 `Visuals` 组件。外层 `PhotoMotion.tsx` 将共享规则处理过的 `images` 传给该组件。组件按 `images.length` 和画布计算布局、分组和节奏，单图全屏用 `FullscreenPhoto.tsx`。时长与画布由 `video-config.json` 提供。新结构的阶段和转场按已确认的时长分配帧数，并验证最佳张数时每张都可见。
 3. 已有 Remotion 工程可移植 `select-images.ts`、`FullscreenPhoto.tsx` 和对应的输入校验，接到现有 composition 内。批量制作同架构模板时，复用这份已验收的显示组件及其资源，各款填自己的确认值和素材。
 
 ## 模块复用
@@ -50,9 +70,20 @@ npm.cmd run typecheck
 - 将已验收且能独立配置的模块放入共享底稿，记录其输入、输出、默认参数、依赖和可直接复用的场景。把模块及其必要依赖接入相关模板的生成或渲染入口，避免在多款工程中重复复制逻辑。
 - 在实际模板里检查 5 张、最佳张数、30 张、版式切换点和转场边界。涉及尺寸比例的视觉组件同时核对竖图、横图和窄图。共享模块变更后，通过现有入口验证受影响的模板。
 
+## 确定作品封面
+
+纯视频制作在交付已检验的源码 ZIP、MP4 样片和自检后即可结束。预览确认后，可以邀请制作人员继续做封面，等对方选择再开始。用户已经提出封面需求时，直接按[封面抽帧程序制作](../modules/cover-frame-resolver/README.md)处理，复用已有源码、时间轴和 MP4。
+
 ## 交付目录
 
-按 GridToFullscreen 的源码交接格式组织，每款一个目录。需要压缩时，以此目录为 ZIP 唯一顶层。
+| 任务 | 单独交付的文件 |
+| --- | --- |
+| 视频模板制作 | 视频模板源码 ZIP、视频样片 MP4 |
+| 封面抽帧程序制作 | `cover-resolver.mjs`、实际抽取的 JPG |
+| 仅封面预览 | 封面 JPG |
+| 完整模板制作与封面程序制作 | 源码 ZIP、MP4 样片、定位程序、封面 JPG 分别交付 |
+
+每款工程为源码 ZIP 的唯一顶层。以 GridToFullscreen 的结构为例。
 
 ```text
 <模板名>/
@@ -60,6 +91,7 @@ npm.cmd run typecheck
   README.md
   package.json
   package-lock.json
+  video-config.json
   remotion.config.ts
   tsconfig.json
   scripts/
@@ -68,11 +100,34 @@ npm.cmd run typecheck
     audio/
 ```
 
-- `public/` 只收运行必需且正式确认的资源。静音且无静态资源时可省略。保持入口、锁文件和资源相对路径可用。
+- 包含运行入口、源码、配置、依赖和锁文件、必要脚本及 README。正式片头、片尾、音轨、字体和图形按实际运行引用随工程交付，保留相对路径。无静态资源时可省略 `public/`。
+- 样片、上传测试照片、预览或渲染产物、缓存、日志和已安装依赖在工作副本管理。封面程序与预览 JPG 分开交接，业务封面关联沿用注册表。
 - 在生成的 `README.md` 补齐该款输入输出约定、阶段及帧区间、主要动效和版式参数。仅记录已知的实测信息。
-- 打包时按实际文件清单核对。排除 `public/uploads/`、预览使用的照片与音轨、`props/`、`out/`、测试文件、安装依赖、缓存、调试日志、批量清单和参考原型。以工作副本保存试用材料。
+
+## 自动打包与复检
+
+由 Skill 在仓库根目录调用打包脚本。复用工程安装的 TypeScript 和系统归档工具，支持 `bsdtar`（如 Windows 自带的 `tar.exe`）或 `zip` 与 `unzip`。
+
+```powershell
+node scripts/package-template.mjs ./generated/travel-grid ./delivery/travel-grid.zip
+```
+
+脚本从工程入口和运行脚本追踪本地依赖，收集音轨配置、`staticFile()` 字面路径、相对 `new URL()` 及 CSS 本地引用。运行时拼出的正式资源由 Skill 从源码和使用场景确认，再以工程相对路径附在命令末尾。以下示例为动态访问的正式片头和字体补充路径。
+
+```powershell
+node scripts/package-template.mjs ./generated/travel-grid ./delivery/travel-grid.zip public/intro/opening.mp4 public/fonts/title.woff2
+```
+
+脚本先检查入口、视频配置、锁文件及可解析的运行依赖，筛除测试素材、成片及独立封面文件。它从临时区打包，重新解压 ZIP，按真实清单核对唯一顶层、文件大小和 SHA-256，通过后发布。工程和已有 ZIP 保持可用。遇到缺失依赖、错误分类或清单不符，Skill 应定位具体路径，调整资源引用或工作副本，再用新 ZIP 名重新打包复检。
+
+报告记录 ZIP 名称和实际字节数（`archiveBytes`）、入包清单、复检结果、最大入包和排除项、动态资源引用位置。打包前体积以 `scannedProjectBytes` 为准，跳过的依赖、Git 目录及链接列在 `skipped`。检查大文件时结合引用和用途区分正式运行素材与渲染成品。反馈 ZIP 大小、完整性、排除项、大文件的实际用途及最终通过情况。
 
 ## 交付前核对
 
 1. 核对最佳张数、总时长、选图、分帧和必要资源路径。按 5 张、最佳张数、30 张及实际版式边界核对布局逻辑。4／31 张应在输入校验时报错。30 张抽到 12 张时，一基序号应为 **1、4、6、9、12、14、17、19、22、25、27、30**。
-2. 若需求包含预览或成片，再按需要查看阶段关键帧。含全屏阶段时核对 9:16、3:4、16:9、1:3 的留边方向和清晰前景。交付 MP4 时检查画幅、帧率、帧数、音轨及导出的备注字段。
+2. 对最终 MP4 运行以下命令。由 FFprobe 读取实际画幅、像素、时长、帧率、帧数和编码，并与工程配置核对。张数来自真实任务输入。报告同时提供工程和视频路径。组合命令会自动产出 `video-check.json`。
+3. 同时查看阶段关键帧。含全屏阶段时用 9:16、3:4、16:9、1:3 等输入核对留边方向、原图完整性和前景清晰度。按交付要求核对音轨及 MP4 备注字段。需要作品封面时，按[模块规则](../modules/work-metadata-cover/rules.md)确认目标画面。
+
+~~~powershell
+node scripts/validate-output.mjs ./generated/travel-grid/video-config.json ./generated/travel-grid/out/travel-grid.mp4 12
+~~~

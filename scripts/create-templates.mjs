@@ -2,21 +2,22 @@ import {copyFile, lstat, mkdir, readFile, rm, stat, writeFile} from 'node:fs/pro
 import {dirname, extname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {isSupportedPhotoCount, MAX_INPUT_IMAGES, MIN_INPUT_IMAGES} from '../assets/remotion/src/select-images.ts';
+import {getVideoFormat, FPS} from '../assets/remotion/src/video-format.ts';
+import {getGridTiming} from '../assets/remotion/src/grid-timing.ts';
 
-const fps = 30;
 const seed = fileURLToPath(new URL('../assets/remotion/', import.meta.url));
 const readmeTemplate = new URL('../assets/project-readme.md', import.meta.url);
 const supportedAudio = new Set(['.mp3', '.m4a', '.wav', '.aac', '.ogg', '.flac']);
 const sharedFiles = [
   '.gitignore', 'package.json', 'package-lock.json', 'remotion.config.ts', 'tsconfig.json',
   'scripts/import-photos.mjs', 'scripts/photo-input.mjs',
-  'src/index.tsx', 'src/spec.ts', 'src/select-images.ts', 'src/PhotoMotion.tsx', 'src/FullscreenPhoto.tsx',
+  'src/index.tsx', 'src/spec.ts', 'src/video-format.ts', 'src/select-images.ts', 'src/PhotoMotion.tsx', 'src/FullscreenPhoto.tsx',
 ];
 const families = new Map([
   ['grid-to-fullscreen', {
     component: 'PhotoGrid',
     extraFrames: 2,
-    files: ['src/PhotoGrid.tsx', 'src/animation.ts', 'src/layout.ts'],
+    files: ['src/PhotoGrid.tsx', 'src/animation.ts', 'src/grid-timing.ts', 'src/layout.ts'],
   }],
   ['photo-sequence', {
     component: 'PhotoSequence',
@@ -44,7 +45,16 @@ async function readVariant(variant, manifestDirectory, outputDirectory, index) {
   if (!isSupportedPhotoCount(bestPhotoCount)) {
     throw new Error(`${id}: confirm bestPhotoCount as an integer from ${MIN_INPUT_IMAGES} to ${MAX_INPUT_IMAGES}.`);
   }
-  const durationInFrames = Math.round(durationSeconds * fps);
+  const templateId = variant.templateId ?? id;
+  if (typeof templateId !== 'string' || !templateId.trim()) {
+    throw new Error(`${id}: templateId must be a non-empty string.`);
+  }
+  const format = getVideoFormat(variant.ratio === undefined ? '9:16' : variant.ratio);
+  if ((variant.width !== undefined || variant.height !== undefined) &&
+      (variant.width !== format.width || variant.height !== format.height)) {
+    throw new Error(`${id}: ${format.ratio} requires ${format.width} × ${format.height}.`);
+  }
+  const durationInFrames = Math.round(durationSeconds * FPS);
   if (typeof durationSeconds !== 'number' || !Number.isSafeInteger(durationInFrames) || durationInFrames < 3) {
     throw new Error(`${id}: confirm durationSeconds as a number of seconds (at least 3 frames at 30 FPS).`);
   }
@@ -79,10 +89,10 @@ async function readVariant(variant, manifestDirectory, outputDirectory, index) {
     audio = {source, filename: `soundtrack${extension}`};
   }
 
-  return {id, family, layout, bestPhotoCount, durationInFrames, projectDirectory, audio};
+  return {id, templateId, family, layout, format, bestPhotoCount, durationInFrames, projectDirectory, audio};
 }
 
-async function createVariant({id, family, layout, bestPhotoCount, durationInFrames, projectDirectory, audio}) {
+async function createVariant({id, templateId, family, layout, format, bestPhotoCount, durationInFrames, projectDirectory, audio}) {
   await mkdir(projectDirectory);
   try {
     for (const directory of ['src', 'scripts']) {
@@ -97,12 +107,11 @@ async function createVariant({id, family, layout, bestPhotoCount, durationInFram
       await mkdir(audioDirectory, {recursive: true});
       await copyFile(audio.source, join(audioDirectory, audio.filename));
     }
-    await writeFile(join(projectDirectory, 'src', 'config.ts'), [
-      `export const bestPhotoCount: number = ${bestPhotoCount};`,
-      `export const durationInFrames: number = ${durationInFrames};`,
-      `export const soundtrack: string | null = ${JSON.stringify(soundtrack)};`,
-      '',
-    ].join('\n'));
+    const keyframes = family === 'grid-to-fullscreen'
+      ? {'grid-stable': getGridTiming(durationInFrames, bestPhotoCount).introEnd}
+      : {};
+    const videoConfig = {templateId, family, ...format, fps: FPS, bestPhotoCount, durationInFrames, soundtrack, keyframes};
+    await writeFile(join(projectDirectory, 'video-config.json'), JSON.stringify(videoConfig, null, 2) + '\n');
     await writeFile(
       join(projectDirectory, 'src', 'composition.ts'),
       `export { ${layout.component} as Visuals } from './${layout.component}.tsx';\n`,
@@ -110,9 +119,13 @@ async function createVariant({id, family, layout, bestPhotoCount, durationInFram
     const readme = (await readFile(readmeTemplate, 'utf8'))
       .replaceAll('{{id}}', id)
       .replace('{{family}}', family)
+      .replace('{{templateId}}', () => templateId)
+      .replace('{{ratio}}', format.ratio)
+      .replace('{{width}}', String(format.width))
+      .replace('{{height}}', String(format.height))
       .replace('{{bestPhotoCount}}', String(bestPhotoCount))
       .replace('{{durationInFrames}}', String(durationInFrames))
-      .replace('{{durationSeconds}}', String(Number((durationInFrames / fps).toFixed(3))))
+      .replace('{{durationSeconds}}', String(Number((durationInFrames / FPS).toFixed(3))))
       .replace('{{soundtrack}}', soundtrack ? `正式音轨位于 \`public/${soundtrack}\`，从第 0 帧播放并随成片结束裁切。` : '本款为静音模板。');
     await writeFile(join(projectDirectory, 'README.md'), readme);
   } catch (error) {
@@ -149,7 +162,7 @@ try {
   await mkdir(outputDirectory, {recursive: true});
   for (const plan of plans) {
     await createVariant(plan);
-    console.log(`${plan.projectDirectory} | ${plan.family} | ${plan.bestPhotoCount} photos | ${plan.durationInFrames} frames (${plan.durationInFrames / fps} s)`);
+    console.log(`${plan.projectDirectory} | ${plan.family} | ${plan.format.ratio} | ${plan.bestPhotoCount} photos | ${plan.durationInFrames} frames (${plan.durationInFrames / FPS} s)`);
   }
 } catch (error) {
   console.error(error.message);

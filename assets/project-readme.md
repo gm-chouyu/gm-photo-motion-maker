@@ -18,9 +18,10 @@ Windows PowerShell 可用 `npm.cmd`。需要指定已有的 Chrome 时，可在�
 
 | 参数 | 当前值 |
 | --- | --- |
+| 模板编号 | `{{templateId}}` |
 | 模板结构 | `{{family}}` |
 | Composition | `PhotoMotion`，入口为 `src/index.tsx` |
-| 画幅与帧率 | 1080 × 1920，9:16，30 FPS |
+| 画幅与帧率 | {{width}} × {{height}}，{{ratio}}，30 FPS |
 | 成片时长 | {{durationInFrames}} 帧，约 {{durationSeconds}} 秒 |
 | 照片输入 | 5–30 张，最佳 {{bestPhotoCount}} 张 |
 | 输出 | MP4，H.264 |

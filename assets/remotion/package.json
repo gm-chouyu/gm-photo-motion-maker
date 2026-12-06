@@ -1,7 +1,7 @@
 {
   "name": "grid-template",
-  "version": "1.0.0",
-  "description": "Vertical Remotion photo motion template",
+  "version": "0.2.0",
+  "description": "Multi-aspect Remotion photo motion template",
   "scripts": {
     "studio": "remotion studio src/index.tsx",
     "render": "remotion render src/index.tsx PhotoMotion --codec=h264",
