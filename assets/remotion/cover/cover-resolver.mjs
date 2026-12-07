@@ -1,13 +1,9 @@
 import {getGridTiming} from '../src/grid-timing.ts';
 import {isSupportedPhotoCount} from '../src/select-images.ts';
 
-export function resolveCoverFrame({video, videoConfig, keyframes}) {
-  // Use the original render's recorded cue when it is available.
-  if (keyframes && Object.hasOwn(keyframes, 'grid-stable')) {
-    return {frame: keyframes['grid-stable']};
-  }
+export function resolveCoverFrame({video, videoConfig}) {
   if (!videoConfig) {
-    throw new Error('Grid cover requires videoConfig or a grid-stable frame from the original render.');
+    throw new Error('Grid cover requires the video configuration used for this render.');
   }
   const {family, bestPhotoCount, durationInFrames, fps} = videoConfig;
   if (family !== 'grid-to-fullscreen' || !isSupportedPhotoCount(bestPhotoCount) ||

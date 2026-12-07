@@ -1,7 +1,7 @@
 import {resolve} from 'node:path';
 import {json, readJson, runCli} from '../../../scripts/io.mjs';
 import {generateMetadata} from './generate-metadata.mjs';
-import {validateCover} from './generate-cover.mjs';
+import {inspectJpeg, inspectVideo} from '../../../assets/remotion/scripts/media.mjs';
 import {loadTemplate} from './registry.mjs';
 
 export async function assembleOutput(input, template, metadata, videoPath, coverPath) {
@@ -11,8 +11,9 @@ export async function assembleOutput(input, template, metadata, videoPath, cover
       throw new Error(`Metadata mismatch: ${field}.`);
     }
   }
-  const coverFrame = await validateCover(template, input.keyframes, videoPath, coverPath, input);
-  return {delivery: {...expected, video: resolve(videoPath), cover: resolve(coverPath)}, coverFrame};
+  const video = await inspectVideo(videoPath);
+  await inspectJpeg(coverPath, video);
+  return {delivery: {...expected, video: resolve(videoPath), cover: resolve(coverPath)}};
 }
 
 await runCli(import.meta.url,

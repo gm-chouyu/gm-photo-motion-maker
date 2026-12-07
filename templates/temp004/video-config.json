@@ -1,0 +1,14 @@
+{
+  "templateId": "temp004",
+  "family": "grid-to-fullscreen",
+  "ratio": "9:16",
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "bestPhotoCount": 12,
+  "durationInFrames": 480,
+  "soundtrack": "audio/GridToFullscreen.mp3",
+  "keyframes": {
+    "grid-stable": 90
+  }
+}

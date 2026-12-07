@@ -1,0 +1,14 @@
+{
+  "templateId": "temp010",
+  "family": "archived-years",
+  "ratio": "9:16",
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "bestPhotoCount": 11,
+  "durationInFrames": 750,
+  "soundtrack": "audio/soundtrack.mp3",
+  "keyframes": {
+    "envelope-open": 58
+  }
+}

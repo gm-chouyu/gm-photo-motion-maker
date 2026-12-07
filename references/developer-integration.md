@@ -2,27 +2,28 @@
 
 ## 制作与接入分工
 
-- 制作人员沿用管理表的模板编号、名称、画幅、时长、最佳照片数、主标题模式和封面要求。视频工程交已检验的源码 ZIP，MP4 样片单独交付。固定封面交实际 JPG，视频抽帧交独立的 `cover-resolver.mjs` 和用程序提取的 JPG，并在同编号的「封面抽帧程序」字段中登记。评审状态、负责人、源文件和样片继续用管理表跟踪。 [制作交付](../modules/cover-frame-resolver/README.md#制作交付与飞书登记)
-- 开发人员依据[注册表规则](../modules/work-metadata-cover/rules.md)将动态主标题来源统一映射为图片集名称。开发接入方部署制作方提交的程序和对应源码依赖，在同编号的注册项登记 `coverResolver` 路径。副标题和 JPG 生成由公共模块实现。已有 `coverSelector` 和固定 JPG 配置可继续使用。
-- 表中的 `temp005` 最佳张数字段为 5，制作要求写的是最多选 10 张。沿用该模板已验收或待验收工程的实际选片输出，待制作方确认后再统一字段。具体画面、片头片尾和时序由各款原工程负责。仓库内置的两种底稿是可复用的模板架构。
+- 制作方交付源码 ZIP、实际 MP4 样片和 JPG 封面。每款在源码内维护封面规则，并用飞书模板管理表的「作品封面」与「作品封面抽帧规则」记录结果与验收依据。 [交付目录](production.md#交付目录)
+- 开发方按 `templateId` 定位部署的模板工程，运行其统一入口，用真实入选照片和返回的两份媒体汇总作品。模板注册表维护身份及标题规则。应用鉴权、素材准备、接口接入、生产联调和结果上传由项目开发方负责。 [业务规则](../modules/work-metadata-cover/rules.md)
+- `temp005` 的管理表「最佳照片数」记录为 5，旧制作要求文字曾写最多选 10 张。该款按实际选片输出计算标题，确认制作口径后同步工程配置。
 
-## 定位程序接入
+## 调用模板工程
 
-业务只传 `templateId` 和任务数据，由开发接入方维护注册表和受信任的本地程序。注册的 `coverResolver` 是运行在 Node.js 中的代码，部署时使用审核过的程序版本和它引用的源码。`registryPath` 与程序路径由接入服务控制，云盘端只传业务输入。
+按模板编号部署解压后的工程，例如 `templates/temp004/`。安装工程锁定依赖，并确认 Node.js、Chromium、FFmpeg 和 FFprobe 可用。工程的 `video-config.json` 中 `templateId` 应与任务一致。
 
-分别接收源码 ZIP、样片和封面文件。定位程序若依赖工程内的时间轴模块，将独立收到的 `cover-resolver.mjs` 放到同版本解压工程的 `cover/`，然后在该款注册项登记部署路径。以 `temp004` 为例，程序会从同一工程的 `src/` 加载共享时间轴与选片校验。使用该 MP4 对应的 `videoConfig` 或 `keyframes` 调用公共封面模块验收。 [统一程序接口](../modules/cover-frame-resolver/README.md#统一程序接口)
+从对应工程目录一次调用。
 
-公共模块按 `templateId` 查注册表，调用 `resolveCoverFrame({video, selectedPhotos, videoConfig, keyframes})`，得到 `{frame}` 后统一执行 FFmpeg。固定帧程序和动态帧程序使用同一接口。处理已有 MP4 时，按[独立接入命令](../modules/work-metadata-cover/README.md#独立处理已有成片)传入该 MP4 的实际入选照片，以及定位程序所需的 `videoConfig` 或 `keyframes`。新程序登记示例见[统一程序接口](../modules/cover-frame-resolver/README.md#统一程序接口)。
+```powershell
+npm.cmd run produce -- ./job.json ./out/work-001
+```
+
+读取 `video.mp4`、`cover.jpg` 和 `video-check.json`。用报告里的 `selectedPhotoIndices` 从原始有序照片取出入选项，再按[独立接收成片](../modules/work-metadata-cover/README.md#独立接收成片)生成标题和六字段结果。工程中包含封面实现及依赖，生产侧维护同一份时间轴。 [输入和输出](production.md#统一生产入口)
 
 ## 组合执行
 
-已有可运行工程时直接使用。缺少视频工程才走[制作与交付](production.md)。核对工程 `video-config.json` 的 `templateId` 与任务一致。使用已能执行的封面配置，包括已登记程序、固定 JPG 或有效的抽帧选择器。缺少可执行的封面定位时，查明需要补的节点或程序，并按需走[封面抽帧程序制作](../modules/cover-frame-resolver/README.md)。
+仓库级入口用于联验两个模块。默认按 `job.json` 所在目录下的 `templates/<templateId>/` 定位工程。现有任务可继续用 `project` 显式指定路径。照片路径相对工程 `public/`，也可传整个任务期间可访问的 URL。
 
-以下任务以 9:16、16 秒的 `temp004` 工程为例。照片可用浏览器可访问的 URL 或相对工程 `public/` 的素材地址。路径以任务 JSON 所在目录解析。调用方负责云盘鉴权、输入地址准备和最终文件上传。
-
-~~~json
+```json
 {
-  "project": "./generated/travel-grid",
   "templateId": "temp004",
   "generateWorkMetadata": true,
   "collectionName": "厦门之行",
@@ -34,22 +35,19 @@
     {"source": "photos/5.jpg", "capturedAt": "2026-12-05"}
   ]
 }
-~~~
+```
 
-~~~powershell
+```powershell
 node scripts/run-job.mjs ./job.json ./delivery/travel-grid
-~~~
+```
 
-- 缺省或将 `generateWorkMetadata` 设为 `false` 时，输出 `video.mp4` 与 `video-check.json`。原有工程也可继续直接使用 `npm run render`。
-- 启用后，组合入口确定一次有序选片，将选中的地址传给 Remotion，将同批照片的拍摄时间传入标题模块。渲染完成并核验后，再生成 `cover.jpg` 和 `work.json`。输入中可用 `registryPath` 指定自己的注册表，用 `browserExecutable` 指定本机 Chromium 浏览器。
-- 组合入口向定位程序提供实际选片和渲染使用的工程配置。工程静态节点记录在 `video-config.json` 的 `keyframes`。由本次素材或时序计算的节点可作为任务 `keyframes` 提供，同名时使用工程已定义的节点。独立模式可接收外部工程计算出的实际选片和节点，参见[已有视频接入](../modules/work-metadata-cover/README.md#独立处理已有成片)。
-- 完整验收时，查看 `video-check.json`、实际封面与 `work.json`。确认视频实测规格通过、封面对应目标画面、六个字段齐全且视频和封面路径可用，再给出验收结果。
+组合入口调用工程内生产入口。`generateWorkMetadata: true` 增加 `work.json`，缺省或设为 `false` 时交付 MP4、JPG 与视频自检。指定受信任本地注册表可传 `registryPath`，指定 Chromium 可传 `browserExecutable`。这两个路径及 `project` 都由接入侧控制，相对任务 JSON 解析。验收查看视频自检、封面画面、六字段和实际媒体文件。
 
 ## 最终结果
 
-上传 MP4 和 JPG 后，将文件地址映射回六字段作品数据。组合入口的文件路径相对 `work.json`。标题交给展示端。
+组合结果里的媒体路径相对 `work.json`。独立汇总输出绝对路径。应用上传后将实际存储地址映射到作品数据。
 
-~~~json
+```json
 {
   "templateName": "宫格照片",
   "templateId": "temp004",
@@ -58,4 +56,4 @@ node scripts/run-job.mjs ./job.json ./delivery/travel-grid
   "video": "video.mp4",
   "cover": "cover.jpg"
 }
-~~~
+```

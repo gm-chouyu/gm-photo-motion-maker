@@ -70,18 +70,29 @@ npm.cmd run typecheck
 - 将已验收且能独立配置的模块放入共享底稿，记录其输入、输出、默认参数、依赖和可直接复用的场景。把模块及其必要依赖接入相关模板的生成或渲染入口，避免在多款工程中重复复制逻辑。
 - 在实际模板里检查 5 张、最佳张数、30 张、版式切换点和转场边界。涉及尺寸比例的视觉组件同时核对竖图、横图和窄图。共享模块变更后，通过现有入口验证受影响的模板。
 
-## 确定作品封面
+## 统一生产入口
 
-纯视频制作在交付已检验的源码 ZIP、MP4 样片和自检后即可结束。预览确认后，可以邀请制作人员继续做封面，等对方选择再开始。用户已经提出封面需求时，直接按[封面抽帧程序制作](../modules/cover-frame-resolver/README.md)处理，复用已有源码、时间轴和 MP4。
+视频迭代继续用工程内的 `npm run studio` 或 `npm run render`。预览通过后，引导制作人员选择代表画面，并按[工程内封面生成](cover-generation.md)完成配置。已有工程可用[适配命令](cover-generation.md#适配已有模板)补齐生产入口，继续复用已有源码、时间轴和样片。
+
+正式生产在模板工程目录执行。需要已安装的锁定依赖、Chromium，以及 PATH 中的 FFmpeg 和 FFprobe。
+
+```powershell
+npm.cmd ci
+npm.cmd run input -- ./photos
+npm.cmd run produce -- ./props/upload.json ./out/work-001
+```
+
+云盘任务也可用 `job.json` 传入有序的 `photos` 数组，每项含 `source`，需要作品标题时同时提供 `capturedAt`。仍支持本地导入产生的 `images` 数组。照片地址沿用相对 `public/` 的路径或浏览器可访问的 URL。指定 Chrome 时可在输入 JSON 提供 `browserExecutable`。
+
+使用尚未存在的输出目录。工程使用同一份入选照片和实际时间轴，输出 `video.mp4`、`cover.jpg` 与 `video-check.json`。报告保存实测规格、封面帧位（固定 JPG 为 `null`）和 `selectedPhotoIndices`。作品接入使用下标对应的照片。 [接入说明](developer-integration.md)
 
 ## 交付目录
 
-| 任务 | 单独交付的文件 |
+| 交付文件 | 内容 |
 | --- | --- |
-| 视频模板制作 | 视频模板源码 ZIP、视频样片 MP4 |
-| 封面抽帧程序制作 | `cover-resolver.mjs`、实际抽取的 JPG |
-| 仅封面预览 | 封面 JPG |
-| 完整模板制作与封面程序制作 | 源码 ZIP、MP4 样片、定位程序、封面 JPG 分别交付 |
+| 模板源码 ZIP | 完整的 MP4 与 JPG 生产工程，包含封面选帧逻辑和正式依赖 |
+| MP4 样片 | 实际生成的视频，供评审 |
+| JPG 封面 | 同一次生产得到的封面，供评审 |
 
 每款工程为源码 ZIP 的唯一顶层。以 GridToFullscreen 的结构为例。
 
@@ -96,12 +107,14 @@ npm.cmd run typecheck
   tsconfig.json
   scripts/
   src/
+  cover/
+    cover.mjs
   public/
     audio/
 ```
 
-- 包含运行入口、源码、配置、依赖和锁文件、必要脚本及 README。正式片头、片尾、音轨、字体和图形按实际运行引用随工程交付，保留相对路径。无静态资源时可省略 `public/`。
-- 样片、上传测试照片、预览或渲染产物、缓存、日志和已安装依赖在工作副本管理。封面程序与预览 JPG 分开交接，业务封面关联沿用注册表。
+- 包含运行入口、源码、封面模块、配置、依赖和锁文件、必要脚本及 README。正式片头、片尾、音轨、字体、固定封面和图形按实际运行引用随工程交付，保留相对路径。无静态渲染资源时可省略 `public/`。
+- 样片 MP4 和生成的 JPG 单独交付。上传测试照片、预览、渲染输出、缓存、日志和已安装依赖在工作副本管理。
 - 在生成的 `README.md` 补齐该款输入输出约定、阶段及帧区间、主要动效和版式参数。仅记录已知的实测信息。
 
 ## 自动打包与复检
@@ -118,7 +131,7 @@ node scripts/package-template.mjs ./generated/travel-grid ./delivery/travel-grid
 node scripts/package-template.mjs ./generated/travel-grid ./delivery/travel-grid.zip public/intro/opening.mp4 public/fonts/title.woff2
 ```
 
-脚本先检查入口、视频配置、锁文件及可解析的运行依赖，筛除测试素材、成片及独立封面文件。它从临时区打包，重新解压 ZIP，按真实清单核对唯一顶层、文件大小和 SHA-256，通过后发布。工程和已有 ZIP 保持可用。遇到缺失依赖、错误分类或清单不符，Skill 应定位具体路径，调整资源引用或工作副本，再用新 ZIP 名重新打包复检。
+脚本先检查生产和封面入口、视频配置、锁文件及可解析的运行依赖，筛除测试素材、成片和已经生成的封面 JPG。它从临时区打包，重新解压 ZIP，按真实清单核对唯一顶层、文件大小和 SHA-256，通过后产出 ZIP。遇到缺失依赖、错误分类或清单不符，Skill 应定位具体路径，调整资源引用或工作副本，再用新 ZIP 名重新打包复检。
 
 报告记录 ZIP 名称和实际字节数（`archiveBytes`）、入包清单、复检结果、最大入包和排除项、动态资源引用位置。打包前体积以 `scannedProjectBytes` 为准，跳过的依赖、Git 目录及链接列在 `skipped`。检查大文件时结合引用和用途区分正式运行素材与渲染成品。反馈 ZIP 大小、完整性、排除项、大文件的实际用途及最终通过情况。
 
@@ -126,7 +139,8 @@ node scripts/package-template.mjs ./generated/travel-grid ./delivery/travel-grid
 
 1. 核对最佳张数、总时长、选图、分帧和必要资源路径。按 5 张、最佳张数、30 张及实际版式边界核对布局逻辑。4／31 张应在输入校验时报错。30 张抽到 12 张时，一基序号应为 **1、4、6、9、12、14、17、19、22、25、27、30**。
 2. 对最终 MP4 运行以下命令。由 FFprobe 读取实际画幅、像素、时长、帧率、帧数和编码，并与工程配置核对。张数来自真实任务输入。报告同时提供工程和视频路径。组合命令会自动产出 `video-check.json`。
-3. 同时查看阶段关键帧。含全屏阶段时用 9:16、3:4、16:9、1:3 等输入核对留边方向、原图完整性和前景清晰度。按交付要求核对音轨及 MP4 备注字段。需要作品封面时，按[模块规则](../modules/work-metadata-cover/rules.md)确认目标画面。
+3. 同时查看阶段关键帧。含全屏阶段时用 9:16、3:4、16:9、1:3 等输入核对留边方向、原图完整性和前景清晰度。按交付要求核对音轨及 MP4 备注字段，并按[封面验收](cover-generation.md#封面验收和管理表)确认目标画面。
+4. 在独立目录解压源码 ZIP，使用该工程自己的入口和必要依赖生成 MP4 与 JPG。报告实际运行结果和 ZIP 检查状态。
 
 ~~~powershell
 node scripts/validate-output.mjs ./generated/travel-grid/video-config.json ./generated/travel-grid/out/travel-grid.mp4 12

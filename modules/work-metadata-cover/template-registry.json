@@ -4,110 +4,59 @@
       "templateId": "temp001",
       "templateName": "电影感胶片",
       "titleMode": "dynamic",
-      "titleSource": "collectionName",
-      "coverMode": "video_frame",
-      "coverRule": "第一张照片，画面稳定时",
-      "coverSelector": {
-        "keyframe": "first-photo-stable"
-      }
+      "titleSource": "collectionName"
     },
     {
       "templateId": "temp002",
       "templateName": "时光列车",
-      "titleMode": "static",
-      "coverMode": "video_frame",
-      "coverRule": "第一帧",
-      "coverSelector": {
-        "frame": 0
-      }
+      "titleMode": "static"
     },
     {
       "templateId": "temp003",
       "templateName": "时光钟盘",
       "titleMode": "dynamic",
-      "titleSource": "collectionName",
-      "coverMode": "video_frame",
-      "coverRule": "所有照片完成环绕排列时",
-      "coverSelector": {
-        "keyframe": "ring-complete"
-      }
+      "titleSource": "collectionName"
     },
     {
       "templateId": "temp004",
       "templateName": "宫格照片",
       "titleMode": "dynamic",
-      "titleSource": "collectionName",
-      "coverMode": "video_frame",
-      "coverRule": "第九十帧",
-      "coverResolver": "../../assets/remotion/cover/cover-resolver.mjs",
-      "coverSelector": {
-        "keyframe": "grid-stable"
-      }
+      "titleSource": "collectionName"
     },
     {
       "templateId": "temp005",
       "templateName": "拍立得照片",
       "titleMode": "dynamic",
-      "titleSource": "collectionName",
-      "coverMode": "video_frame",
-      "coverRule": "所有照片完成展示时",
-      "coverSelector": {
-        "keyframe": "all-photos-shown"
-      }
+      "titleSource": "collectionName"
     },
     {
       "templateId": "temp006",
       "templateName": "四季相册",
       "titleMode": "dynamic",
-      "titleSource": "collectionName",
-      "coverMode": "video_frame",
-      "coverRule": "第一帧",
-      "coverSelector": {
-        "frame": 0
-      }
+      "titleSource": "collectionName"
     },
     {
       "templateId": "temp007",
       "templateName": "回忆明信片",
       "titleMode": "dynamic",
-      "titleSource": "collectionName",
-      "coverMode": "video_frame",
-      "coverRule": "第一张照片，画面稳定时",
-      "coverSelector": {
-        "keyframe": "first-photo-stable"
-      }
+      "titleSource": "collectionName"
     },
     {
       "templateId": "temp008",
       "templateName": "拾光切片",
-      "titleMode": "static",
-      "coverMode": "video_frame",
-      "coverRule": "第一张照片，滑块切到正中间时",
-      "coverSelector": {
-        "keyframe": "first-slider-centered"
-      }
+      "titleMode": "static"
     },
     {
       "templateId": "temp009",
       "templateName": "ins风照片墙",
       "titleMode": "dynamic",
-      "titleSource": "collectionName",
-      "coverMode": "video_frame",
-      "coverRule": "第一张照片，中间放到最大时",
-      "coverSelector": {
-        "keyframe": "first-photo-largest"
-      }
+      "titleSource": "collectionName"
     },
     {
       "templateId": "temp010",
       "templateName": "归档岁月",
       "titleMode": "dynamic",
-      "titleSource": "collectionName",
-      "coverMode": "video_frame",
-      "coverRule": "信封刚刚打开时",
-      "coverSelector": {
-        "keyframe": "envelope-open"
-      }
+      "titleSource": "collectionName"
     }
   ]
 }

@@ -1,0 +1,26 @@
+{
+  "name": "archived-years",
+  "version": "1.0.0",
+  "description": "Archived Years vertical Remotion photo motion template",
+  "scripts": {
+    "studio": "remotion studio src/index.tsx",
+    "render": "remotion render src/index.tsx PhotoMotion --codec=h264",
+    "input": "node scripts/import-photos.mjs",
+    "typecheck": "tsc --noEmit",
+    "produce": "node scripts/produce.mjs",
+    "cover:preview": "node scripts/preview-cover.mjs"
+  },
+  "type": "module",
+  "dependencies": {
+    "@remotion/cli": "4.0.544",
+    "@types/react": "19.2.2",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "remotion": "4.0.544",
+    "typescript": "5.9.3"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=22.18.0"
+  }
+}

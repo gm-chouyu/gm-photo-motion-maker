@@ -12,7 +12,7 @@ const excludedDirectories = new Set([
 ]);
 const code = /\.[cm]?[jt]sx?$/i;
 const rootFiles = ['README.md', 'package.json', 'package-lock.json', 'remotion.config.ts', 'tsconfig.json',
-  'video-config.json', 'src/index.tsx'];
+  'video-config.json', 'src/index.tsx', 'scripts/produce.mjs', 'cover/cover.mjs'];
 
 export async function scanFiles(directory, prefix = '', files = new Map(), skipped = []) {
   for (const entry of (await readdir(directory, {withFileTypes: true})).sort((a, b) => a.name.localeCompare(b.name))) {
@@ -33,9 +33,8 @@ export async function scanFiles(directory, prefix = '', files = new Map(), skipp
 function excludedReason(path) {
   const parts = path.toLowerCase().split('/');
   const name = parts.at(-1);
-  if ((parts.length > 1 && parts[0] === 'cover') || name === 'cover-resolver.mjs' ||
-      /^cover[-_.]preview\.jpe?g$/.test(name) || (parts.length === 1 && /^cover\.jpe?g$/.test(name))) {
-    return 'separate cover delivery';
+  if (/^cover[-_.]preview\.jpe?g$/.test(name) || (parts.length === 1 && /^cover\.jpe?g$/.test(name))) {
+    return 'generated cover or preview';
   }
   if (parts.slice(0, -1).some((part) => excludedDirectories.has(part)) ||
       (parts[0] === 'public' && parts[1] === 'uploads') ||
@@ -124,6 +123,9 @@ export async function selectTemplateFiles(project, explicitAssets) {
   if (inventory.files.has('.gitignore')) include('.gitignore', 'Template');
 
   const pkg = await readJson(join(project, 'package.json'));
+  if (pkg.scripts?.produce !== 'node scripts/produce.mjs') {
+    throw new Error('package.json must provide "npm run produce" via scripts/produce.mjs.');
+  }
   const lock = await readJson(join(project, 'package-lock.json'));
   const config = await readJson(join(project, 'video-config.json'));
   validateVideoConfig(config);
