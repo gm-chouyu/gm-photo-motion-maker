@@ -1,3 +1,3 @@
 interface:
   display_name: "照片动效模板制作"
-  short_description: "制作可复用的多图动效模板，支持多画幅渲染与自检，并可生成作品标题和封面"
+  short_description: "制作可独立运行的照片动效模板，一次生成视频和封面，并汇总作品信息"

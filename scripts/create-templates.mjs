@@ -3,7 +3,7 @@ import {dirname, extname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {isSupportedPhotoCount, MAX_INPUT_IMAGES, MIN_INPUT_IMAGES} from '../assets/remotion/src/select-images.ts';
 import {getVideoFormat, FPS} from '../assets/remotion/src/video-format.ts';
-import {getGridTiming} from '../assets/remotion/src/grid-timing.ts';
+import {setupProduction} from './setup-production.mjs';
 
 const seed = fileURLToPath(new URL('../assets/remotion/', import.meta.url));
 const readmeTemplate = new URL('../assets/project-readme.md', import.meta.url);
@@ -107,10 +107,7 @@ async function createVariant({id, templateId, family, layout, format, bestPhotoC
       await mkdir(audioDirectory, {recursive: true});
       await copyFile(audio.source, join(audioDirectory, audio.filename));
     }
-    const keyframes = family === 'grid-to-fullscreen'
-      ? {'grid-stable': getGridTiming(durationInFrames, bestPhotoCount).introEnd}
-      : {};
-    const videoConfig = {templateId, family, ...format, fps: FPS, bestPhotoCount, durationInFrames, soundtrack, keyframes};
+    const videoConfig = {templateId, family, ...format, fps: FPS, bestPhotoCount, durationInFrames, soundtrack, keyframes: {}};
     await writeFile(join(projectDirectory, 'video-config.json'), JSON.stringify(videoConfig, null, 2) + '\n');
     await writeFile(
       join(projectDirectory, 'src', 'composition.ts'),
@@ -128,6 +125,7 @@ async function createVariant({id, templateId, family, layout, format, bestPhotoC
       .replace('{{durationSeconds}}', String(Number((durationInFrames / FPS).toFixed(3))))
       .replace('{{soundtrack}}', soundtrack ? `正式音轨位于 \`public/${soundtrack}\`，从第 0 帧播放并随成片结束裁切。` : '本款为静音模板。');
     await writeFile(join(projectDirectory, 'README.md'), readme);
+    await setupProduction(projectDirectory);
   } catch (error) {
     // Only remove the new project directory reserved by this invocation.
     await rm(projectDirectory, {recursive: true, force: true});

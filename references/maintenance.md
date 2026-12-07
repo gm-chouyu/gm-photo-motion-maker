@@ -1,65 +1,33 @@
 # 关键文件索引与维护指南
 
-[返回项目入口](../README.md) · [Skill 入口](#skill-入口与任务路由) · [视频制作](#视频制作与配置) · [封面程序](#封面抽帧程序制作) · [作品信息](#作品信息生成) · [模板注册](#模板注册表与封面配置) · [开发接入](#开发接入与作品交付) · [测试验收](#测试与验收)
+[项目入口](../README.md) · [制作与交付](production.md) · [工程内封面](cover-generation.md) · [开发接入](developer-integration.md)
 
-单款视频参数和视觉效果由该款工程维护。作品名称、主标题模式及封面配置由业务注册表维护，两处通过 `templateId` 关联。工程里的 `video-config.json` 和 `src/composition.ts` 是生成后的文件，请在该款工程中查找。 [生成清单与工程配置](production.md#批量生成) · [工程结构](production.md#交付目录)
+模板制作方维护单款画面、时间轴和封面。产品管理人员确认业务规则，开发人员按 `templateId` 部署工程并维护注册表及交付接口。共享底稿会复制到生成工程，既有工程按需适配或同步。
 
-模板制作人员维护单款工程和封面程序，产品管理人员确认制作规范与业务配置，开发人员负责登记部署和公共交付逻辑，Skill 维护人员负责入口与共享底稿。底稿会复制进新工程，已有工程需按影响范围同步。组合任务直接引用仓库的公共选片和视频规格，维护这两项时也要核对现有工程副本。 [模块复用](production.md#模块复用) · [制作与接入分工](developer-integration.md#制作与接入分工)
-
-## Skill 入口与任务路由
+## 入口与视频制作
 
 | 关键文件 | 核心作用 | 修改场景 | 影响范围 | 验证方式 |
 | --- | --- | --- | --- | --- |
-| [SKILL.md](../SKILL.md#v020-使用入口) | 定义视频制作、制作端封面、作品接入及组合验收的入口和结束条件。 | 改触发语义、文档引用、用户确认时机或模块切换。 | 全 Skill 的任务路由。 | 模拟受影响的单模块与组合请求，核对进入哪个模块、交付什么、何时结束。 |
+| [SKILL.md](../SKILL.md#v020-使用入口) | 定义制作、作品汇总与组合验收的入口和完成条件。 | 改自然语言路由、制作引导和交付要求。 | 全 Skill。 | 按改动模拟对应请求。 |
+| [create-templates.mjs](../scripts/create-templates.mjs)、[setup-production.mjs](../scripts/setup-production.mjs) | 生成单款工程，为新旧工程补齐生产脚本与封面入口。 | 改底稿结构、生成参数或旧工程适配。 | 新生成或执行适配的工程。 | 核对视觉源码和配置保持预期，实际运行 `produce`。 |
+| [生成清单](production.md#批量生成)、[视频规格](../assets/remotion/src/video-format.ts)、[选片规则](../assets/remotion/src/select-images.ts) | 单款用工程配置维护画幅、时长和最佳照片数，底稿维护公共像素、帧率和抽样。 | 改单款参数或公共规则。 | 单款工程或采用公共规则的工程。 | 验证不同张数、画幅、时长和实际入选下标。 |
+| [layout.ts](../assets/remotion/src/layout.ts)、[animation.ts](../assets/remotion/src/animation.ts)、[grid-timing.ts](../assets/remotion/src/grid-timing.ts) | 计算宫格、入场、停留和转场。 | 改宫格布局或时间轴。 | 使用共用逻辑的工程及其动态封面。 | 查看入场、完整宫格、全屏切换和封面。 |
+| [PhotoGrid.tsx](../assets/remotion/src/PhotoGrid.tsx)、[PhotoSequence.tsx](../assets/remotion/src/PhotoSequence.tsx)、[FullscreenPhoto.tsx](../assets/remotion/src/FullscreenPhoto.tsx) | 实现两种底稿和清晰前景、模糊补边。 | 改视觉效果。 | 对应底稿或该款工程。 | 按涉及的张数、比例和视觉阶段预览。 |
 
-## 视频制作与配置
-
-| 关键文件 | 核心作用 | 修改场景 | 影响范围 | 验证方式 |
-| --- | --- | --- | --- | --- |
-| [production.md](production.md#批量生成) | 提供生成清单和工程配置入口。清单以 `ratio`、`durationSeconds`、`bestPhotoCount` 等字段描述单款视频。 | 改某款的最佳照片数、画幅、时长、底稿或正式音轨。已有工程同步核对生成的 `video-config.json` 与相关节点。 | 单款。最佳照片数还可能影响该款排版、帧位及组合任务所用的拍摄日期。 | 按受影响的张数预览，核对选片和时间轴。重新渲染样片并做[成品自检](production.md#交付前核对)。 |
-| [create-templates.mjs](../scripts/create-templates.mjs) | 校验清单，按 `family` 复制底稿，写入工程配置、`Visuals` 导出和工程 README。 | 改生成默认值、工程结构或底稿文件清单。 | 新生成的工程。 | 生成一份受影响的工程，核对目录、配置和渲染入口。 |
-| [package-template.mjs](../scripts/package-template.mjs)、[template-files.mjs](../scripts/template-files.mjs) | 按工程依赖与已确认资源打包源码 ZIP，重新解压复检清单、字节与哈希。 | 改文件筛选、ZIP 打包、归档检验或体积报告。 | 视频源码交付。样片和封面文件独立交付。 | 用[自动打包命令](production.md#自动打包与复检)检查实际 ZIP，再用解压工程验证受影响的运行入口。 |
-| [video-format.ts](../assets/remotion/src/video-format.ts)、[spec.ts](../assets/remotion/src/spec.ts) | 前者定义公共画幅、像素和帧率，后者校验工程配置并向渲染层提供参数。 | 改公共画幅映射、固定帧率或渲染参数读取。同步核对[视频规格说明](production.md#视频规格)、[分帧说明](cloud-drive-timing.md)和[工程 README 底稿](../assets/project-readme.md)。 | 采用公共规格的生成、渲染和成品校验。已有工程需同步相关配置。 | 核对清单和工程配置一致，按实际 MP4 验证画幅、像素、帧率、时长和关联节点。 |
-| [select-images.ts](../assets/remotion/src/select-images.ts) | 定义公共输入张数校验和按最佳照片数等距抽样。 | 改通用输入范围或选片规则。改规则时同步核对 [Skill 共用规则](../SKILL.md#各款共用规则)。 | 本地导入、直接渲染、组合选片及使用公共张数约束的模块。 | 按改动核对边界、抽样顺序和首尾。验证成片与副标题采用同一批入选照片。 |
-| [layout.ts](../assets/remotion/src/layout.ts) | 根据画布和入选张数计算宫格行列、卡位及居中。 | 改间距、卡位、密度或末行排布。 | 使用宫格布局的模板。单款视觉需求可在该款工程改。 | 查看受影响的张数和版式切换点。 |
-| [animation.ts](../assets/remotion/src/animation.ts)、[grid-timing.ts](../assets/remotion/src/grid-timing.ts) | 前者实现宫格入场和全屏切换。后者给宫格渲染、生成的 `grid-stable` 和 `temp004` 定位程序提供阶段计算。 | 改动效、停留时机、阶段帧位或切换节奏。 | 宫格底稿及复用阶段计算的封面定位。 | 查入场、完整宫格、首个全屏的关键画面。重新抽帧核对封面。 |
-| [PhotoGrid.tsx](../assets/remotion/src/PhotoGrid.tsx)、[PhotoSequence.tsx](../assets/remotion/src/PhotoSequence.tsx)、[FullscreenPhoto.tsx](../assets/remotion/src/FullscreenPhoto.tsx) | 分别实现宫格画面、纯全屏轮播、两种底稿共用的全屏显示与补边。 | 改卡片样式、全屏轮播或原比例展示。只改某款时使用该款工程内的视觉组件。 | 修改单款副本只影响该款，修改共享底稿影响采用它的工程。 | 用相关输入张数和照片比例预览，确认样式、裁切和节奏。 |
-| [PhotoMotion.tsx](../assets/remotion/src/PhotoMotion.tsx) | 校验并选取运行时图片，挂载模板的 `Visuals` 和音轨。 | 改公共渲染输入或音轨挂载。 | 两种底稿共用的渲染外层。 | 从受影响的渲染入口输入实际素材，核对选片和音轨。 |
-
-## 封面抽帧程序制作
+## 工程生产与封面
 
 | 关键文件 | 核心作用 | 修改场景 | 影响范围 | 验证方式 |
 | --- | --- | --- | --- | --- |
-| [封面程序说明](../modules/cover-frame-resolver/README.md#统一程序接口)、[preview-cover.mjs](../modules/cover-frame-resolver/scripts/preview-cover.mjs) | 定义 `resolveCoverFrame` 接口。预览脚本用给定程序和已有 MP4 抽取 JPG。 | 为该款工程编写或更新 `cover/cover-resolver.mjs`，或改制作端预览命令。 | 单款程序影响该款。预览命令变更影响制作端使用。 | 用[实际视频预览](../modules/cover-frame-resolver/README.md#使用实际视频预览)确认 JPG 和零基帧号。动态程序按改动复核不同入选张数或时长。 |
-| [temp004 的 cover-resolver.mjs](../assets/remotion/cover/cover-resolver.mjs) | 读取实际 `grid-stable`，或复用宫格阶段计算定位完整宫格。 | 改 `temp004` 目标帧，或参考该实现编写其他模板的独立程序。 | 当前注册的 `temp004`。 | 用该款样片核对目标画面，并从注册表入口验证接入调用。 |
+| [produce.mjs](../assets/remotion/scripts/produce.mjs)、[validate-video.mjs](../assets/remotion/scripts/validate-video.mjs) | 在工程内选片、渲染、出封面和实测视频规格。 | 改生产输入输出、选片数据交接或自检。 | 使用该生产底稿的工程。 | 从解压工程一次生成 MP4 和 JPG。 |
+| [封面契约](cover-generation.md#工程内封面规则)、[宫格封面模块](../assets/remotion/cover/cover.mjs)、[宫格定位](../assets/remotion/cover/cover-resolver.mjs) | 在单款工程的 `cover/` 维护固定帧、动态帧或正式 JPG。 | 改封面目标、资源或定位逻辑。 | 该款封面。共享时间轴改动涉及其调用方。 | 用相关张数和规格的样片验证实际封面画面。 |
+| [generate-cover.mjs](../assets/remotion/scripts/generate-cover.mjs)、[media.mjs](../assets/remotion/scripts/media.mjs) | 共用帧位校验、FFmpeg 抽帧及 FFprobe 探测。 | 改底层封面生成或媒体校验。 | 探测及封面工具的调用方。 | 验证固定帧、动态帧、固定 JPG 及无效输入。 |
+| [package-template.mjs](../scripts/package-template.mjs)、[template-files.mjs](../scripts/template-files.mjs) | 按运行依赖筛选源码及正式资源，并从实际 ZIP 复检清单和哈希。 | 改归档筛选、校验或报告。 | 视频与封面一体化源码交付。 | 核对封面源码和固定资源入包，成品、测试和依赖目录被排除。 |
 
-## 作品信息生成
-
-| 关键文件 | 核心作用 | 修改场景 | 影响范围 | 验证方式 |
-| --- | --- | --- | --- | --- |
-| [rules.md](../modules/work-metadata-cover/rules.md#标题)、[generate-metadata.mjs](../modules/work-metadata-cover/scripts/generate-metadata.mjs) | 前者记录业务口径，后者按标题模式和图片集名称计算主标题。 | 改公共主标题来源或回退行为。某款在动、静态之间切换时，改其[注册项](../modules/work-metadata-cover/template-registry.json)。 | 公共逻辑影响使用该生成器的作品。单款模式只影响该款。 | 核对动态名称、静态名称和动态来源缺失时的回退。 |
-| [rules.md](../modules/work-metadata-cover/rules.md#标题)、[generate-metadata.mjs](../modules/work-metadata-cover/scripts/generate-metadata.mjs) | 根据实际入选照片的 `capturedAt` 计算副标题。 | 改公共拍摄时间解析、年月归类或副标题文案。 | 使用公共副标题算法的作品。 | 用实际入选照片核对同年同月、同年跨月、跨年和无效拍摄日期。 |
-
-## 模板注册表与封面配置
+## 作品信息与验收
 
 | 关键文件 | 核心作用 | 修改场景 | 影响范围 | 验证方式 |
 | --- | --- | --- | --- | --- |
-| [template-registry.json](../modules/work-metadata-cover/template-registry.json)、[注册字段规范](../modules/work-metadata-cover/rules.md#模板注册表) | 按 `templateId` 绑定名称、主标题模式、固定封面或视频抽帧配置。 | 新增模板、改某款业务配置或封面。用 `coverRule` 描述画面，用 `coverResolver` 或 `coverSelector` 指定实际定位。 | 对应注册项。已登记程序时由程序决定抽帧位置。 | 核对工程与任务编号一致，用实际 MP4 验证封面。新增编号时核对[注册项测试](../tests/work-metadata-cover.test.mjs)的预期列表。 |
-| [registry.mjs](../modules/work-metadata-cover/scripts/registry.mjs) | 检查编号唯一性和字段组合，解析相对注册表目录的资源与程序路径。 | 改注册约束或配置加载。 | 所有使用对应注册表的作品任务。 | 按编号加载受影响的配置，核对路径和无效配置的报错。 |
-| [generate-cover.mjs](../modules/work-metadata-cover/scripts/generate-cover.mjs) | 读取固定 JPG，或用已登记程序或旧配置的选择器定位帧位。提供公共抽帧和校验。 | 改封面程序调用、帧位检查或 JPG 校验。 | 制作预览、独立接入和组合任务共用。 | 按受影响的封面类型，验证 JPG 与画布尺寸及配置画面一致。 [封面与自检](../modules/work-metadata-cover/rules.md#封面与自检) |
-
-## 开发接入与作品交付
-
-| 关键文件 | 核心作用 | 修改场景 | 影响范围 | 验证方式 |
-| --- | --- | --- | --- | --- |
-| [assemble-output.mjs](../modules/work-metadata-cover/scripts/assemble-output.mjs) | 复核模板信息、标题与封面，汇总六字段。独立命令输出含绝对媒体路径的 JSON。 | 改作品交付字段或独立输出格式。同步核对[已有 MP4 接入](../modules/work-metadata-cover/README.md#独立处理已有成片)和[组合结果示例](developer-integration.md#最终结果)。 | 独立和组合交付均调用该汇总逻辑。 | 对照字段、标题与文件路径，确认下游可读取结果。 |
-| [run-job.mjs](../scripts/run-job.mjs)、[开发接入说明](developer-integration.md#组合执行) | 编排选片、渲染和自检，按 `generateWorkMetadata` 启用作品流程。组合输出的媒体路径相对 `work.json`。 | 改任务参数、模块编排、组合交付文件或路径格式。 | 使用组合入口的任务。独立模块各自保有调用入口。 | 按受影响分支验收，核对纯视频与组合模式的文件清单以及实际媒体路径。 |
-
-## 测试与验收
-
-| 关键文件 | 核心作用 | 修改场景 | 影响范围 | 验证方式 |
-| --- | --- | --- | --- | --- |
-| [validate-output.mjs](../scripts/validate-output.mjs) | 用 FFprobe 核对 MP4 的画幅、像素、帧率、帧数、时长和编码。 | 检查成品或改视频规格验收。 | 视频自检和组合验收。 | 按[交付前核对](production.md#交付前核对)运行自检并检查实测规格。 |
-| [work-metadata-cover.test.mjs](../tests/work-metadata-cover.test.mjs) | 覆盖标题规则、注册项、定位程序、JPG 和交付汇总。 | 验证业务规则、抽帧或交付接口的相关改动。 | 作品信息与封面模块。 | 在仓库根目录执行 `node --test --test-name-pattern "<用例名称>" tests/work-metadata-cover.test.mjs`，按改动选择用例。 |
-| [package-template.test.mjs](../tests/package-template.test.mjs) | 验证正式视频资源保留、非交付文件排除和缺失依赖报错。 | 修改打包筛选或复检机制。 | 视频源码 ZIP。 | 在已安装模板依赖、归档工具可用时运行 `node --test tests/package-template.test.mjs`。 |
-| [run-job.mjs](../scripts/run-job.mjs) | 提供视频、封面、作品交付的端到端入口。 | 验收完整链路。 | 选定模板的整条生成链路。 | 按[组合执行](developer-integration.md#组合执行)启用 `generateWorkMetadata: true`，核对 MP4、视频自检、封面 JPG 和六字段作品 JSON。 |
+| [注册表](../modules/work-metadata-cover/template-registry.json)、[业务规则](../modules/work-metadata-cover/rules.md) | 按编号维护模板名称和标题模式。 | 新增模板或调整业务标题配置。 | 对应注册项或公共规则。 | 核对工程与任务编号，运行相关注册和标题用例。 |
+| [generate-metadata.mjs](../modules/work-metadata-cover/scripts/generate-metadata.mjs)、[assemble-output.mjs](../modules/work-metadata-cover/scripts/assemble-output.mjs) | 计算主副标题，接收 MP4、JPG，汇总六字段。 | 改标题规则、媒体输入检查或输出格式。 | 独立和组合接入。 | 按实际入选照片和两份媒体核对六字段。 |
+| [run-job.mjs](../scripts/run-job.mjs) | 调用部署工程的生产入口，并可附加作品汇总。 | 改组合执行和工程定位。 | 组合验收。 | 按[组合执行](developer-integration.md#组合执行)核对媒体、标题、封面和路径。 |
+| [打包测试](../tests/package-template.test.mjs)、[作品与封面测试](../tests/work-metadata-cover.test.mjs) | 验证 ZIP 依赖、封面模式、注册表和六字段。 | 修改打包、定位或汇总时选相关用例。 | 对应脚本。 | 运行相关 Node 测试，并从实际工程或 ZIP 检查生产。 |

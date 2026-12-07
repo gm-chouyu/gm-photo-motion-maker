@@ -1,122 +1,43 @@
-import {spawn} from 'node:child_process';
-import {mkdir, mkdtemp, rename, rm, rmdir, writeFile} from 'node:fs/promises';
-import {createRequire} from 'node:module';
-import {basename, dirname, join, relative, resolve} from 'node:path';
-import {isSupportedPhotoCount, selectImages} from '../assets/remotion/src/select-images.ts';
+import {writeFile} from 'node:fs/promises';
+import {basename, dirname, join, resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
 import {json, readJson, runCli} from './io.mjs';
-import {validateVideo, validateVideoConfig} from './validate-output.mjs';
-
-async function renderVideo(project, propsPath, videoPath, browserExecutable) {
-  const require = createRequire(join(project, 'package.json'));
-  const packagePath = require.resolve('@remotion/cli/package.json');
-  const {bin} = await readJson(packagePath);
-  const args = [
-    join(dirname(packagePath), bin.remotion), 'render', 'src/index.tsx', 'PhotoMotion', videoPath,
-    '--codec=h264', `--props=${propsPath}`,
-  ];
-  if (browserExecutable) {
-    args.push(`--browser-executable=${browserExecutable}`);
-  }
-  await new Promise((accept, reject) => {
-    const child = spawn(process.execPath, args, {cwd: project, stdio: ['ignore', 2, 2]});
-    child.once('error', reject);
-    child.once('close', (code, signal) => {
-      if (code === 0) {
-        accept();
-      } else {
-        reject(new Error(`Remotion render failed (${signal ?? code}).`));
-      }
-    });
-  });
-}
-
-async function prepareWork(job, jobDirectory, config, selectedPhotos) {
-  if (job.generateWorkMetadata === undefined || job.generateWorkMetadata === false) {
-    return null;
-  }
-  if (job.generateWorkMetadata !== true) {
-    throw new Error('generateWorkMetadata must be a boolean.');
-  }
-  const {loadTemplate} = await import('../modules/work-metadata-cover/scripts/registry.mjs');
-  const template = await loadTemplate(job.templateId, job.registryPath && resolve(jobDirectory, job.registryPath));
-  const keyframes = {...job.keyframes, ...config.keyframes};
-  return {template, keyframes, collectionName: job.collectionName, selectedPhotos, videoConfig: config};
-}
 
 await runCli(import.meta.url, 'node scripts/run-job.mjs <job.json> <new-output-directory>', 2, 2,
   async (jobPath, outputPath) => {
     const jobDirectory = dirname(resolve(jobPath));
     const job = await readJson(jobPath);
-    const project = resolve(jobDirectory, job.project);
-    const config = await readJson(join(project, 'video-config.json'));
-    validateVideoConfig(config);
-    if (job.templateId !== config.templateId) {
-      throw new Error(`Job templateId must match the video project's templateId (${config.templateId}).`);
+    if (typeof job.templateId !== 'string' || !job.templateId.trim()) {
+      throw new Error('Supply the templateId of the deployed project.');
     }
-    if (!Array.isArray(job.photos) || !isSupportedPhotoCount(job.photos.length) ||
-        job.photos.some((photo) => typeof photo?.source !== 'string' || !photo.source.trim())) {
-      throw new Error('Supply 5–30 ordered photos with a Remotion-compatible source.');
+    if (job.project === undefined && !/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(job.templateId)) {
+      throw new Error('Supply an explicit project path for this templateId.');
     }
-    const selectedPhotos = selectImages(job.photos, config.bestPhotoCount);
-    const work = await prepareWork(job, jobDirectory, config, selectedPhotos);
-    const browser = job.browserExecutable && resolve(jobDirectory, job.browserExecutable);
-    const output = resolve(outputPath);
-    await mkdir(dirname(output), {recursive: true});
-    // Reserve this job's destination so concurrent runs cannot publish over it.
-    await mkdir(output);
-    let stage;
-    let published = false;
-    try {
-      stage = await mkdtemp(join(output, '.render-'));
-      const propsPath = join(stage, 'props.json');
-      const videoPath = join(stage, 'video.mp4');
-      await writeFile(propsPath, json({images: selectedPhotos.map((photo) => photo.source)}));
-      const [rendered, metadata] = await Promise.allSettled([
-        renderVideo(project, propsPath, videoPath, browser),
-        work && import('../modules/work-metadata-cover/scripts/generate-metadata.mjs')
-          .then(({generateMetadata}) => generateMetadata(work, work.template)),
-      ]);
-      for (const result of [rendered, metadata]) {
-        if (result.status === 'rejected') {
-          throw result.reason;
-        }
-      }
-      const report = await validateVideo(config, videoPath, job.photos.length, project, selectedPhotos.length);
-      if (!report.ok) {
-        throw new Error(report.issues.join('\n'));
-      }
-      report.video = join(output, 'video.mp4');
-      const outputs = ['video.mp4', 'video-check.json'];
-      if (work) {
-        const {generateCover} = await import('../modules/work-metadata-cover/scripts/generate-cover.mjs');
-        const {assembleOutput} = await import('../modules/work-metadata-cover/scripts/assemble-output.mjs');
-        const coverPath = join(stage, 'cover.jpg');
-        await generateCover(work.template, work.keyframes, videoPath, coverPath, work);
-        const {delivery, coverFrame} = await assembleOutput(work, work.template, metadata.value, videoPath, coverPath);
-        report.coverFrame = coverFrame;
-        await writeFile(join(stage, 'work.json'), json({
-          ...delivery, video: basename(delivery.video), cover: basename(delivery.cover),
-        }));
-        outputs.push('cover.jpg', 'work.json');
-      }
-      await writeFile(join(stage, 'video-check.json'), json(report));
-      for (const file of outputs) {
-        await rename(join(stage, file), join(output, file));
-      }
-      published = true;
-      process.stdout.write(json({video: report.video, videoCheck: join(output, 'video-check.json'),
-        ...(work && {work: join(output, 'work.json')})}));
-    } catch (error) {
-      for (const file of ['work.json', 'cover.jpg', 'video-check.json', 'video.mp4']) {
-        await rm(join(output, file), {force: true});
-      }
-      throw error;
-    } finally {
-      if (stage && dirname(resolve(stage)) === output && relative(output, stage).startsWith('.render-')) {
-        await rm(stage, {recursive: true, force: true});
-      }
-      if (!published) {
-        await rmdir(output);
-      }
+    if (job.generateWorkMetadata !== undefined && typeof job.generateWorkMetadata !== 'boolean') {
+      throw new Error('generateWorkMetadata must be a boolean.');
     }
+    const project = resolve(jobDirectory, job.project ?? join('templates', job.templateId));
+    const entry = pathToFileURL(join(project, 'scripts', 'produce.mjs'));
+    const {prepareProduction, produceTemplate} = await import(entry.href);
+    const prepared = await prepareProduction(job, jobDirectory);
+    let work;
+    if (job.generateWorkMetadata) {
+      const {loadTemplate} = await import('../modules/work-metadata-cover/scripts/registry.mjs');
+      const {generateMetadata} = await import('../modules/work-metadata-cover/scripts/generate-metadata.mjs');
+      const template = await loadTemplate(job.templateId, job.registryPath && resolve(jobDirectory, job.registryPath));
+      const input = {collectionName: job.collectionName, selectedPhotos: prepared.selectedPhotos};
+      // Validate the actual selection's metadata before starting the render.
+      work = {template, input, metadata: generateMetadata(input, template)};
+    }
+    const result = await produceTemplate(prepared, outputPath);
+    if (work) {
+      const {assembleOutput} = await import('../modules/work-metadata-cover/scripts/assemble-output.mjs');
+      const {delivery} = await assembleOutput(work.input, work.template, work.metadata, result.video, result.cover);
+      const workPath = join(resolve(outputPath), 'work.json');
+      await writeFile(workPath, json({
+        ...delivery, video: basename(delivery.video), cover: basename(delivery.cover),
+      }), {flag: 'wx'});
+      result.work = workPath;
+    }
+    process.stdout.write(json(result));
   });

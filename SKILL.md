@@ -1,41 +1,26 @@
 ---
 name: gm-photo-motion-maker
-description: "将视觉创意或现有工程转化为可运行的 Remotion 多图模板。根据已完成的模板和实际视频推荐、验证封面画面，生成该款专用的封面抽帧程序。支持独立处理已有 MP4，生成作品标题、JPG 封面和交付数据。"
+description: "将视觉创意或现有工程转化为可独立运行的 Remotion 多图模板。制作和确认封面画面，统一生成 MP4 与 JPG，打包并验收工程。也可用模板已生成的视频和封面汇总六字段作品数据。"
 metadata:
-  version: "0.2.0"
+  version: "0.3.0"
 ---
 
 # 照片动效模板制作
 
-## v0.2.0 使用入口
+## v0.3.0 使用入口
 
 按用户本轮要求的产物选择入口。需要已有工程、成片或任务数据时，先查当前上下文和工作区。
 
-- **视频模板制作**。从参考视频、设计稿或现有工程制作视频时，读[制作与交付](references/production.md)，按需读[时长与节奏](references/cloud-drive-timing.md)和[宫格参考款](references/grid-to-fullscreen.md)。交付已检验的源码 ZIP 和单独的 MP4 样片。导出已有模板源码时，直接走[自动打包与复检](references/production.md#自动打包与复检)。预览确认后可以邀请用户继续做封面，等用户选择再开始封面工作。
-- **制作端封面**。已有模板时，制作程序、挑选画面、按指定画面生成 JPG 或验证封面都走[封面抽帧程序制作](modules/cover-frame-resolver/README.md)。直接使用已有工程和样片。要求程序时，交付独立定位程序和验证 JPG。只要封面时，复用匹配的定位程序或临时定位，交付 JPG 和实际帧位。已经指定画面时直接验证该画面。
-- **作品信息与封面生成**。按模板编号生成作品主副标题、封面或完整作品时，走[已有成片接入](modules/work-metadata-cover/README.md#独立处理已有成片)和[配置与规则](modules/work-metadata-cover/rules.md)。使用已登记的配置、实际入选资料和已有 MP4。所需产物生成并核验后结束，缺项只补对应的接入输入。
-- **完整验收或组合交付**。复用已有工程和可执行的封面配置，按[组合执行](references/developer-integration.md#组合执行)使用 [run-job.mjs](scripts/run-job.mjs)，将 `generateWorkMetadata` 设为 `true`。缺少视频工程或封面配置无法执行时，再补相应的制作项。核对实测 MP4、目标封面画面和六字段作品 JSON 后结束。
+- **视频模板制作**。按[制作与交付](references/production.md)制作视频、确认封面画面并维护模板内的定位逻辑。纯视频预览用原预览命令，已有样片可直接试出候选封面。正式生产一次执行 `npm run produce`，生成并自检 MP4 和 JPG。交付经复检的源码 ZIP、MP4 样片和 JPG 封面。
+- **作品信息与交付**。按[接入命令](modules/work-metadata-cover/README.md)和[业务规则](modules/work-metadata-cover/rules.md)，从模板编号和实际入选照片生成主副标题，接收模板已生成的 MP4 和 JPG，再汇总六字段。
+- **完整验收**。按[组合执行](references/developer-integration.md#组合执行)调用 [run-job.mjs](scripts/run-job.mjs)，将 `generateWorkMetadata` 设为 `true`。直接复用已有工程，缺生产入口或封面时先补齐。核对 MP4 规格、封面画面、六字段 JSON 和源码 ZIP 解压后的独立运行。
 
 ### 组合执行顺序
 
 ~~~mermaid
-flowchart TB
-    INPUT["云盘图片集 → 确定模板与入选照片"]
-    subgraph S1["第一阶段 · 并行生成"]
-        direction LR
-        T1["作品主标题"] ~~~ T2["作品副标题"] ~~~ V["渲染 MP4"]
-    end
-    subgraph S2["第二阶段 · 成片后生成封面"]
-    C["使用固定 JPG 或调用该款定位程序并抽帧"]
-    end
-    subgraph S3["第三阶段 · 最终交付汇总"]
-        H["校验并汇总作品"]
-    end
-    subgraph OUT["六项交付"]
-        direction LR
-        O1["模板名称"] ~~~ O2["模板编号"] ~~~ O3["作品主标题"] ~~~ O4["作品副标题"] ~~~ O5["MP4 视频"] ~~~ O6["JPG 封面"]
-    end
-    INPUT --> S1 --> S2 --> S3 --> OUT
+flowchart LR
+    I["模板编号与输入照片"] --> P["模板工程选片并生成 MP4 和 JPG"]
+    P --> D["作品模块按实际入选照片生成标题并汇总六字段"]
 ~~~
 
 ## 目标与技术架构
@@ -66,20 +51,22 @@ flowchart TB
 
 5. 按 [模块复用](references/production.md#模块复用) 优先接入已有的布局、动画、转场和视觉组件。对可跨模板使用的新效果，在通过验收后明确参数与依赖，再纳入共享底稿。
 
-6. 交付视频后，如果预览已确认且当前任务只要求制作视频，可以邀请用户继续做封面，例如「要顺便为这款模板做封面吗？可以选第一张照片稳定时，或所有照片排好时。」用户选择继续后再读[制作端流程](modules/cover-frame-resolver/README.md#制作流程)。
+6. 视频预览确认后，引导制作人员选择封面，例如「视频效果已经基本确定。你希望封面展示第一张照片、完整的照片排列，还是某个特定的动画画面？」未定时用实际样片给出候选。制作人员选择并确认画面，Skill 分析时间轴、实现定位并验证成片。为已有工程补封面时直接读[封面制作与适配](references/cover-generation.md)，保持原视频源码和动画。
 
 ## 交付
 
-每款需要交付视频时，用 [package-template.mjs](scripts/package-template.mjs) 从实际工程打包并复检源码 ZIP。先核对本款引用的正式片头、片尾、音轨、字体及图形，再在命令中补充确认过的动态资源路径。检查输出的 ZIP 清单和体积，判断最大入包及排除项的用途。遇到误入包或缺依赖，修正筛选或资源引用，重新打包并复检。按[打包报告](references/production.md#自动打包与复检)反馈实际大小、完整性、排除项、大文件和通过状态。
+每款正式模板交付**源码 ZIP、MP4 样片和 JPG 封面**三个文件。ZIP 随工程保留封面逻辑、必要依赖和正式资源。用 [package-template.mjs](scripts/package-template.mjs) 打包并复检实际清单和体积，核对大文件的用途。遇到误入包或缺依赖时修正筛选、引用或工作副本，再打包复检。按[打包报告](references/production.md#自动打包与复检)反馈大小、完整性、排除项和通过状态。
 
-视频样片单独交付，对该 MP4 运行 [FFprobe 自检](references/production.md#交付前核对)。照片由调用方运行时传入。试用素材、渲染产物、安装依赖、缓存和日志留在工作副本。已确认的运行视频素材按实际引用保留。
+样片 MP4 和生成的 JPG 单独交付。试用素材、渲染产物、安装依赖、缓存和日志留在工作副本。已确认的片头、片尾、音轨、固定封面等运行素材按实际引用保留。解压 ZIP 后运行同一生产入口，验收两份媒体和所选封面画面。 [交付前核对](references/production.md#交付前核对)
 
-完成封面定位时，单独交付 `cover-resolver.mjs` 和实际抽取的 JPG，并说明规则、输入和飞书「封面抽帧程序」登记方式。只做封面预览时交 JPG。完整制作也分别交付各项文件，源码 ZIP 按[交付物表](references/production.md#交付目录)保持独立。
+飞书模板管理表使用「作品封面」和「作品封面抽帧规则」记录结果及验收依据。源码 ZIP 内含封面实现。 [封面验收和管理表](references/cover-generation.md#封面验收和管理表)
 
-## v0.2.0
+## v0.3.0
 
 - 新增可独立运行的作品主标题、副标题、JPG 封面与六字段交付。
 - 支持五种标准画幅，按实际 MP4 自检尺寸、时长、帧率和编码。
+- 新增三个可独立运行的模板工程，模板级 `video-config.json`、封面逻辑和生产入口随源码保存。
+- 009 照片墙使用 20 秒、7 张最佳照片和慢回弹时间轴，生产入口同步输出视频、封面与规格报告。
 
 ## v0.1.1
 

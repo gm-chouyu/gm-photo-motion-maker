@@ -1,0 +1,11 @@
+{
+  "templateId": "temp009",
+  "family": "ins-photo-wall",
+  "ratio": "9:16",
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "bestPhotoCount": 7,
+  "durationInFrames": 600,
+  "soundtrack": "audio/soundtrack.mp3"
+}

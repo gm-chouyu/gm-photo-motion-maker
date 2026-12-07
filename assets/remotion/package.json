@@ -1,10 +1,12 @@
 {
   "name": "grid-template",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Multi-aspect Remotion photo motion template",
   "scripts": {
     "studio": "remotion studio src/index.tsx",
     "render": "remotion render src/index.tsx PhotoMotion --codec=h264",
+    "produce": "node scripts/produce.mjs",
+    "cover:preview": "node scripts/preview-cover.mjs",
     "input": "node scripts/import-photos.mjs",
     "typecheck": "tsc --noEmit"
   },
